@@ -1,6 +1,6 @@
 # Pass It On: plan for the full game
 
-*First written December 12, 2026. Updated December 13, 2026. All twelve levels are built. Music and the ending are still to come.*
+*First written December 12, 2026. Updated December 13, 2026. All twelve levels, the ending and the music are built.*
 
 ## What it is
 
@@ -43,7 +43,7 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
 
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 
-**Ending:** all twelve beacons light up and the whole family celebrates.
+**Ending:** the lava cools, the beacons light one by one from the Volcano back to First Steps, and everyone who stayed behind wakes and leaps to a party. The last words give the player's own total: "94 stayed behind. Nobody was left behind." It can be skipped, and watched again from the last island on the map. Afterwards the family lives on the islands.
 
 ## Rules that stay from the test
 
@@ -58,7 +58,7 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
 
 ## Look and sound
 
-Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each world has its own look, and the last lava level is the finale. Sound effects stay, with simple background music added. Anyone whose device asks for less motion gets a calmer version.
+Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each world has its own look, and the last lava level is the finale. Sound effects stay, with simple background music added: one tune, dressed differently for the map, each world and the ending. The ♪ button or N turns the music off and leaves the other sounds alone; M mutes everything. Both choices are remembered. Anyone whose device asks for less motion gets a calmer version.
 
 ## Ways to build it
 

@@ -1,7 +1,7 @@
 import type { Input } from './sim/types';
 
 export interface KeyboardCommands {
-  pause(): void; togglePause(): void; mute(): void; restart(): void; confirm(): void;
+  pause(): void; togglePause(): void; mute(): void; music(): void; restart(): void; confirm(): void;
   /** On the map: the next level (1) or the one before (-1). */
   choose(way: 1 | -1): void;
   back(): void;
@@ -56,6 +56,7 @@ export class Keyboard {
     switch (e.code) {
       case 'KeyP': on.togglePause(); return;
       case 'KeyM': on.mute(); return;
+      case 'KeyN': on.music(); return;
       case 'KeyR': on.restart(); return;
       case 'Enter': on.confirm(); return;
       case 'Escape': on.back(); return;

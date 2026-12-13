@@ -5,7 +5,7 @@ interface Mods { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKe
 
 let target: EventTarget;
 let kb: Keyboard;
-const on = { pause: vi.fn(), togglePause: vi.fn(), mute: vi.fn(), restart: vi.fn(), confirm: vi.fn(), choose: vi.fn(), back: vi.fn() };
+const on = { pause: vi.fn(), togglePause: vi.fn(), mute: vi.fn(), music: vi.fn(), restart: vi.fn(), confirm: vi.fn(), choose: vi.fn(), back: vi.fn() };
 
 function fire(type: 'keydown' | 'keyup', code: string, mods: Mods = {}): Event {
   const e = Object.assign(new Event(type, { cancelable: true }), { code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false }, mods);
@@ -105,6 +105,8 @@ describe('commands', () => {
     down('KeyP'); down('KeyM'); down('KeyR'); down('Space'); down('Enter');
     expect(on.togglePause).toHaveBeenCalledTimes(1);
     expect(on.mute).toHaveBeenCalledTimes(1);
+    down('KeyN');
+    expect(on.music).toHaveBeenCalledTimes(1);
     expect(on.restart).toHaveBeenCalledTimes(1);
     expect(on.confirm).toHaveBeenCalledTimes(2);
   });

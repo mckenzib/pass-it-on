@@ -14,7 +14,7 @@ export class LevelMap {
   chosen = 0;
   private root = document.getElementById('map')!;
   private labels: HTMLButtonElement[] = [];
-  private progress: Progress = { best: {}, muted: false, resume: null };
+  private progress: Progress = { best: {}, muted: false, music: true, resume: null };
   private from: { id: number; x: number; y: number } | null = null;
   constructor(private levels: Level[], private onPlay: () => void, private onEnding: () => void) {
     // Taps and swipes on the picture itself. Labels and the card sit on top and have their own buttons.

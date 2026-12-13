@@ -49,6 +49,6 @@ describe('the ending', () => {
 
 test('the ending opens only once every level is finished', () => {
   const ids = [1, 2, 3];
-  expect(allDone({ best: { 1: 6, 2: 7 }, muted: false, resume: null }, ids)).toBe(false);
-  expect(allDone({ best: { 1: 6, 2: 7, 3: 9 }, muted: false, resume: null }, ids)).toBe(true);
+  expect(allDone({ best: { 1: 6, 2: 7 }, muted: false, music: true, resume: null }, ids)).toBe(false);
+  expect(allDone({ best: { 1: 6, 2: 7, 3: 9 }, muted: false, music: true, resume: null }, ids)).toBe(true);
 });

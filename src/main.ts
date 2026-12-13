@@ -1,9 +1,10 @@
-import { chime, isMuted, play, setMuted, wakeAudio } from './audio';
+import { chime, hush, isMusicOn, isMuted, music, play, recordMusic, setMusic, setMuted, wakeAudio } from './audio';
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { allDone, browserStore, loadProgress, saveMuted, saveResult, saveResume } from './progress';
+import { allDone, browserStore, loadProgress, saveMusic, saveMuted, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
+import { endingStep, type Piece } from './music';
 import { drawEnding, tickEnding } from './render/ending';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
 import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
@@ -28,8 +29,10 @@ let script: Input[] = [];          // only filled by the checks at the bottom
 
 const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); }, () => { wakeAudio(); openEnding(); });
 let showAgain = (): void => {};     // the panel on show, in case the controls in use change
-const pads = new Pads(() => { if (mode !== 'play' && mode !== 'map') showAgain(); map.refresh(); });
+// Redrawn a moment later, so the press that switched controls still lands on the button it was meant for.
+const pads = new Pads(() => setTimeout(() => { if (mode === 'title' || mode === 'paused' || mode === 'result') showAgain(); map.refresh(); }, 250));
 setMuted(progress.muted);
+setMusic(progress.music);
 
 function enter(next: Mode): void {
   mode = next;
@@ -60,10 +63,10 @@ function openMap(chosen?: number): void {
 }
 const finished = (): boolean => allDone(progress, LEVELS.map(l => l.id));
 const WORLDS = LEVELS.map(l => l.world ?? 'water');
-let endTick = 0;
+let endTick = 0, jumpMusic = false;
 function openEnding(): void {
   resetView();
-  endTick = 0;
+  endTick = 0; jumpMusic = true;
   enter('ending');
 }
 function tickEnd(): void {
@@ -74,7 +77,7 @@ function tickEnd(): void {
 }
 /** The first press jumps to the party, so nobody misses the last words by accident. The next goes to the map. */
 function skipEnding(): void {
-  if (endTick < FINALE - 1) { endTick = FINALE - 1; resetView(); } else openMap();
+  if (endTick < FINALE - 1) { endTick = FINALE - 1; jumpMusic = true; resetView(); } else openMap();
 }
 function pause(): void {
   if (mode !== 'play' || game.status !== 'play') return;
@@ -133,6 +136,14 @@ function tick(): void {
   }
 }
 
+/** The map's tune on the title too, and quieter whenever something else has the floor. */
+function playMusic(): void {
+  const piece: Piece = mode === 'ending' ? 'ending' : mode === 'title' || mode === 'map' ? 'map' : game.level.world ?? 'water';
+  const loud = mode === 'paused' ? 0.35 : mode === 'play' && game.status === 'won' ? 0.3 : 1;
+  music(piece, loud, jumpMusic ? endingStep(endTick + 1) : undefined);
+  jumpMusic = false;
+}
+
 let last = performance.now(), owed = 0;
 function frame(now: number): void {
   owed = Math.min(MAX_CATCH_UP, owed + (now - last) / 1000);
@@ -148,17 +159,24 @@ function frame(now: number): void {
   screens.note(mode === 'play' ? familyNote(game) : '');
   screens.hint(mode === 'play' ? hintFor(game) : '');
   pads.draw(mode === 'play' && game.status === 'play');
+  playMusic();
   requestAnimationFrame(frame);
 }
 
 if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   screens.broken('This game needs WebGL 2, and this browser does not have it turned on.');
 } else {
-  const mute = () => { setMuted(!isMuted()); progress = saveMuted(progress, isMuted(), store); };
+  const mute = () => { setMuted(!isMuted()); progress = saveMuted(progress, isMuted(), store); showTune(); };
+  const tune = document.getElementById('tune')!;
+  const showTune = () => { const on = isMusicOn() && !isMuted(); tune.classList.toggle('off', !on); tune.setAttribute('aria-pressed', String(on)); tune.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on'); tune.title = `${tune.getAttribute('aria-label')} (N)`; };
+  // Asking for music while everything is muted means wanting to hear it.
+  const toggleMusic = () => { wakeAudio(); const on = !isMusicOn() || isMuted(); if (on && isMuted()) mute(); setMusic(on); progress = saveMusic(progress, on, store); showTune(); };
+  tune.addEventListener('click', toggleMusic);
+  showTune();
   const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
   const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
-    pause, confirm, mute, restart, back,
+    pause, confirm, mute, music: toggleMusic, restart, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
     choose: way => { if (mode === 'map') map.choose(map.chosen + way); },
   });
@@ -171,7 +189,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending') confirm(); });
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) pause(); });
   (showAgain = () => screens.title(LEVELS[waitingLevel()]?.name))();
   requestAnimationFrame(frame);
 }
@@ -181,5 +199,5 @@ if (import.meta.env.DEV) {
   const wanted = LEVELS.findIndex(l => l.id === Number(new URLSearchParams(location.search).get('level')));   // ?level=9 goes straight to it
   if (wanted >= 0) start(wanted);
   if (location.search === '?ending') openEnding();
-  Object.assign(window, { debug: { start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
+  Object.assign(window, { debug: { recordMusic, start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }

@@ -1,3 +1,4 @@
+import { MusicBox, notesAt, tempoFor, BEATS, type Note, type Piece } from './music';
 import type { GameEvent, World } from './sim/types';
 
 let audio: AudioContext | null = null;
@@ -21,7 +22,7 @@ function rush(length: number, volume: number, low = 350, high = 800): void {
 
 /** Browsers only allow sound after a key press or click, so call this from one. */
 export function wakeAudio(): void {
-  try { audio ??= new AudioContext(); void audio.resume(); } catch { audio = null; }   // no sound is fine
+  try { audio ??= new AudioContext(); if (!document.hidden) void audio.resume(); } catch { audio = null; }   // no sound is fine
 }
 
 function beep(from: number, length: number, type: OscillatorType, volume: number, to = 0, wait = 0): void {
@@ -66,4 +67,60 @@ export function play(e: GameEvent, world: World = 'water'): void {
     case 'won': return tune(523, 659, 784, 1047, 1319);
     case 'out': return tune(392, 330, 262, 196);
   }
+}
+
+// ---- Music ----
+const box = new MusicBox();
+let musicOn = true, bus: GainNode | null = null;
+export const isMusicOn = (): boolean => musicOn;
+export function setMusic(on: boolean): void { musicOn = on; }
+/** Phones keep playing a page you have left, so go quiet with it. */
+export function hush(away: boolean): void { if (audio) void (away ? audio.suspend() : audio.resume()); }
+
+/** One partial of a note: how many times the pitch, how loud, and how long it rings in seconds (0: as long as the note is held). */
+type Partial = [times: number, loud: number, ring: number, shape: OscillatorType];
+const SOUND: Record<Exclude<Note['voice'], 'drum' | 'tick'>, Partial[]> = {
+  box: [[1, 1, 1.4, 'sine'], [3, 0.25, 0.5, 'sine'], [5.4, 0.08, 0.18, 'sine']],
+  marimba: [[1, 1, 0.55, 'sine'], [4, 0.22, 0.12, 'sine']],
+  bell: [[1, 1, 2.4, 'sine'], [2.76, 0.3, 1.1, 'sine'], [5.4, 0.12, 0.5, 'sine']],
+  pluck: [[1, 1, 0.3, 'triangle'], [2, 0.3, 0.14, 'sine']],
+  bass: [[1, 1, 0, 'triangle']],
+  pad: [[1, 1, 0, 'triangle'], [1.004, 0.7, 0, 'sine']],
+};
+function sound(ctx: BaseAudioContext, to: AudioNode, n: Note, at: number, step: number): void {
+  const part = (f: number, loud: number, length: number, shape: OscillatorType, soft: boolean, end = f) => {
+    const o = ctx.createOscillator(), v = ctx.createGain(), rise = soft ? length * 0.3 : 0.006;
+    o.type = shape; o.frequency.setValueAtTime(f, at);
+    if (end !== f) o.frequency.exponentialRampToValueAtTime(end, at + length);
+    v.gain.setValueAtTime(0.0001, at); v.gain.linearRampToValueAtTime(loud, at + rise);
+    if (soft) v.gain.linearRampToValueAtTime(0.0001, at + length); else v.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    o.connect(v).connect(to); o.start(at); o.stop(at + length);
+  };
+  if (n.voice === 'drum') return part(150, n.volume, 0.22, 'sine', false, 55);
+  if (n.voice === 'tick') { part(5200, n.volume, 0.04, 'square', false); return part(7300, n.volume * 0.7, 0.03, 'square', false); }
+  const f = 440 * 2 ** ((n.midi - 69) / 12);
+  for (const [times, loud, ring, shape] of SOUND[n.voice]) part(f * times, n.volume * loud, ring || n.length * step * 1.1, shape, n.voice === 'pad');
+}
+
+/** Call every frame with what should be playing, and how loud from 0 to 1. `from` jumps to a step of it. */
+export function music(piece: Piece | null, loud = 1, from?: number): void {
+  if (!audio || audio.state !== 'running') return;
+  const now = audio.currentTime, want = muted || !musicOn ? null : piece;
+  if (want !== box.piece || from !== undefined) {
+    // Each piece has its own volume, so the old one fades away under the new.
+    const old = bus;
+    if (old) { old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, want ? 0.2 : 0.04); setTimeout(() => old.disconnect(), 1500); }
+    bus = null;
+    if (want) { bus = audio.createGain(); bus.gain.value = loud; bus.connect(audio.destination); }
+    box.play(want, now + 0.05, from);
+  }
+  if (!want || !bus) return;
+  bus.gain.setTargetAtTime(loud, now, 0.15);
+  for (const { at, step } of box.due(now)) for (const n of notesAt(want, step)) sound(audio, bus, n, at, 60 / tempoFor(want) / BEATS);
+}
+/** For measuring loudness by script: a piece as samples, with no speakers involved. */
+export async function recordMusic(piece: Piece, seconds: number, from = 0): Promise<Float32Array> {
+  const ctx = new OfflineAudioContext(1, 22050 * seconds, 22050), step = 60 / tempoFor(piece) / BEATS;
+  for (let i = 0; i * step < seconds - 0.1; i++) for (const n of notesAt(piece, from + i)) sound(ctx, ctx.destination, n, i * step, step);
+  return (await ctx.startRendering()).getChannelData(0);
 }
