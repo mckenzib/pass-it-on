@@ -45,14 +45,15 @@ function hop(p: Pilot, ...floes: [number, number][]): void {
   for (const [x, z] of floes) p.go(x, z, { jumpAt: q => q.z - z < 3.1 && q.z - z > 1.5 });
 }
 
-/** Runs a flooding road from z `start` to `end`, waiting out the lava on the backs of those who went before. */
+/** Runs a flooding road from z `start` to `end`, waiting out the lava on the backs of those who went before. Each run starts with a leap as the lava begins to drain. */
 function wade(p: Pilot, tide: number, start: number, end: number, count: number, x = 0): void {
   const first = p.s.bodies.length;
   for (let k = 0; k <= count; k++) {
-    p.go(x, start + 0.8).ebb(tide);
+    p.go(x, start + 0.2).draining(tide);
     let last = start;
-    for (const b of p.s.bodies.slice(first)) { p.go(x, b.z + 1.1).go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).ebb(tide); last = b.z; }
-    if (k < count) p.stay(x, last - (last === start ? 10.5 : 10.5)); else p.go(x, end - 1.4, { jumpAt: q => q.z < end + 1.1 && q.z > end + 0.2 });
+    const leap = (extra: (q: Player) => boolean = () => false) => ({ jumpAt: (q: Player) => q.z > last - 0.5 || extra(q) });
+    for (const b of p.s.bodies.slice(first)) { p.go(x, b.z, leap(q => q.y < b.y + 0.9 && q.z < b.z + 1.6)).draining(tide); last = b.z; }
+    if (k < count) { p.go(x, last - 10.5, leap()); p.stay(x, last - 10.5); } else p.go(x, end - 1.2, leap(q => q.z < end + 1.6 && q.z > end + 0.2));
   }
 }
 /** Walks into a wall of fire, then the next goes over the body. */
@@ -239,7 +240,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     p.go(0, -53.2, { jumpAt: () => true, stepAt: atTop });
     const b = p.s.bodies[p.s.bodies.length - 1];
     vents().go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(0, -55.4, { jumpAt: q => q.y < 2.8 });
-    wade(p, 0, -61, -82, 1);
+    wade(p, 0, -59.5, -83.5, 1);
     climb(p, 0, -90, 2, 8.1);
     p.go(0, -101);
   },
@@ -269,7 +270,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     p.flameOut(p.s.level.jets!.length - 1).go(0, -105);
   },
   11: p => {
-    wade(p, 0, -4, -25, 1);
+    wade(p, 0, 0, -25, 1);
     p.go(0, -34);
     plug(p, 0, -36);
     cross(p, 0, -41, -49.5, 1);

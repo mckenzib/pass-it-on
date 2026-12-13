@@ -9,17 +9,17 @@ import type { Level, State } from '../src/sim/types';
  * with the wind off, that settles it. Only a blizzard that is itself the obstacle needs the long search.
  */
 export function cannotBeDoneAlone(l: Level): void {
-  test.each(l.spots.map((_, spot) => spot))(`${l.name}, from checkpoint %i: cannot be done alone`, spot => {
+  test.each(l.spots.map((_, spot) => spot))(`${l.name}, from checkpoint %i: cannot be done alone`, async spot => {
     const windy = !!l.winds?.length;
-    const cheat = search({ ...l, winds: [] }, spot);
+    const cheat = await search({ ...l, winds: [] }, spot);
     if (cheat && !windy) throw new Error(`Got through alone, by ${cheat}`);
-    const still = cheat && search(l, spot);
+    const still = cheat && await search(l, spot);
     if (still) throw new Error(`Got through alone, by ${still}`);
   }, 600_000);
 }
 
-/** The last place seen before getting through, or null if there is no way. */
-export function search(l: Level, spot: number): string | null {
+/** The way through, as tick:x,y,z, or null if there is none. */
+export async function search(l: Level, spot: number): Promise<string | null> {
   // Cannons only get in the way, so leave them out. Thin ice is made solid, which is easier than the real thing. Where ferries are in their trip matters, so keep those.
   const lands = [...l.lands, ...(l.floes ?? []).map(f => ({ ...f, side: '', cap: '' }))], end = (l.spots[spot + 1] ?? l.beacon).z, start = l.spots[spot].z;
   const ahead = (b: { z0: number; z1: number }) => b.z0 < start && b.z1 > end;
@@ -29,19 +29,25 @@ export function search(l: Level, spot: number): string | null {
   const turns = [...new Set([...(l.jets ?? []).filter(j => j.off && j.z < start && j.z > end).map(j => j.on + j.off), ...(l.tides ?? []).filter(t => ahead(t.box)).map(t => t.period)])];
   first.spot = spot;
   Object.assign(first.player!, l.spots[spot]);
+  const cameFrom = [-1], places: string[] = [''];
   const seen = new Set<string>(), queue: State[] = [first], ways = winds.length ? [-1, 0] as const : [-1, 0, 1] as const;     // turning back does not beat a wind
   for (let i = 0; i < queue.length; i++) {
+    if (i % 5000 === 4999) await new Promise(r => setTimeout(r, 0));     // lets the test runner breathe
     const from = queue[i];
     for (const x of [-1, 0, 1] as const) for (const z of ways) for (const jump of [false, true]) {
       const s: State = { ...from, player: { ...from.player! }, gateOpen: { ...from.gateOpen }, pressed: { ...from.pressed }, bodies: [] };
       for (let t = 0; t < 8 && s.player && s.status === 'play'; t++) step(s, { x, z, jump, step: false });
-      if (s.status === 'won' || s.spot !== spot) return JSON.stringify({ ...from.player, tick: from.tick });
+      if (s.status === 'won' || s.spot !== spot) {
+        const way = [];
+        for (let k = i; k > 0; k = cameFrom[k]) way.unshift(places[k]);
+        return way.join(' ');
+      }
       const p = s.player;
       if (!p) continue;                         // fell in: that is a body
       const speed = p.grounded && !s.onIce ? [] : [p.vx / 6, p.vy / 6, p.vz / 6];      // on the ground you are up to speed almost at once
       const key = [p.x, p.y, p.z * 1.5, ...speed].map(Math.round).join() + p.grounded + s.jumpHeld + Object.values(s.gateOpen).map(g => g > 0.75) + (beat < Infinity && Math.floor(s.tick / beat) % 5)
         + turns.map(n => Math.floor((s.tick % n) / n * 8)) + winds.map(w => Math.floor(((s.tick - (w.after ?? 0)) % (w.on + w.off)) / 8));
-      if (!seen.has(key)) { seen.add(key); queue.push(s); }
+      if (!seen.has(key)) { seen.add(key); queue.push(s); cameFrom.push(i); places.push(`${s.tick}:${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); }
     }
     queue[i] = undefined as unknown as State;   // done with it
   }

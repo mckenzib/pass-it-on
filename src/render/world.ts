@@ -195,7 +195,7 @@ function flames(s: State, clock: number, q: Vec3): void {
       put(BUTTON_TOP, chain(move(j.x, j.y + 0.02, j.z), scale(0.36, 0.2, 0.36)), hex('#ff6a1c'), { emit: lit || soon ? 1 : 0.35, noShadow: true });
     } else {
       put(BARREL, chain(move(j.x - way * 0.7, j.y, j.z), turnZ(-way * Math.PI / 2), scale(0.75, 1, 0.75)), INK, { gloss: 1.2 });
-      if (jets[n - 1]?.z !== j.z || jets[n - 1]?.way !== j.way) put(POST, chain(move(j.x - way * 1.1, SEA - 1, j.z), scale(1.1, j.y - SEA + 2.8, 1.1)), ROCK);
+      if (jets[n - 1]?.z !== j.z || jets[n - 1]?.way !== j.way) put(POST, chain(move(j.x - way * 1.1, SEA - 1, j.z), scale(1.1, j.y - SEA + 3.4, 1.1)), ROCK);
     }
     const at = (d: number, wide: number, k: number): V3 => (up ? [j.x + Math.sin(k * 2.4 + t * 5) * wide, j.y + d, j.z + Math.cos(k * 1.7 + t * 4) * wide] : [j.x + way * d, j.y + Math.sin(k * 2.4 + t * 6) * wide, j.z + Math.cos(k * 1.7 + t * 4) * wide]);
     if (!lit) {

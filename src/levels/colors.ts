@@ -24,10 +24,10 @@ export const ventRow = (y: number, z: number, half: number, on = 60, off = 0, af
   const n = Math.ceil((half * 2 - 1) / 1.25);
   return Array.from({ length: n + 1 }, (_, i) => ({ x: -half + 0.5 + (i * (half * 2 - 1)) / n, y, z, way: 'up' as const, reach: 3, on, off, after }));
 };
-/** A wall of fire across a narrow path. It runs out over the lava on thin beams, too far to leap around. */
+/** A wall of fire across a narrow path. It runs out over the lava on beams too thin to stand on in front of the flames, and too far to leap around. */
 export const fireWall = (y: number, z: number, half = 2.5) => ({
-  beams: [-1, 1].map(s => ({ ...rock(y, z + 0.35, z - 0.35), x0: s < 0 ? -5.6 : half, x1: s < 0 ? -half : 5.6 })),
+  beams: [-1, 1].map(s => ({ ...rock(y, z + 0.2, z - 0.2), x0: s < 0 ? -5.3 : half, x1: s < 0 ? -half : 5.3 })),
   jets: ventRow(y, z, 5.6),
 });
-/** Two flame throwers, one over the other: too tall to jump. They blow along x from just beside the path. */
-export const flameGate = (way: 1 | -1, y: number, z: number, side = 7) => [0.5, 1.65].map(up => ({ x: -way * side, y: y + up, z, way, reach: side * 2, on: 60, off: 0 }));
+/** Flame throwers, one over the other: too tall to jump. They blow along x from just beside the path. */
+export const flameGate = (way: 1 | -1, y: number, z: number, ups = [0.5, 1.65], side = 7) => ups.map(up => ({ x: -way * side, y: y + up, z, way, reach: side * 2, on: 60, off: 0 }));

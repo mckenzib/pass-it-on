@@ -66,6 +66,13 @@ export class Pilot {
     return this.until(low);
   }
 
+  /** Waits for the lava to be at its highest and just starting to drain. */
+  draining(tide: number): this {
+    const t = this.s.level.tides![tide];
+    this.until(s => tideLevel(s, t) > t.box.y1 - 0.01);
+    return this.until(s => tideLevel(s, t) < t.box.y1 - 0.05);
+  }
+
   /** Stands still until something is so. */
   until(ready: (s: State) => boolean): this {
     for (let t = 0; t < 1500; t++) { if (ready(this.s)) return this; this.wait(1); }

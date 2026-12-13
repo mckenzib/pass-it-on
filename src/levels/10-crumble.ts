@@ -10,7 +10,7 @@ export const crumble: Level = {
   ],
   walls: [], spikes: [], buttons: [], gates: [],
   floes: [floe(-1.5, -6.8), floe(1.5, -10.9), floe(-1.5, -15), floe(-1.2, -53.1), floe(1.2, -56.9)],
-  jets: [...flameGate(1, 0, -36), ...ventRow(0, -41, 4, 60, 75), ...flameGate(1, 2.9, -76), ...ventRow(8.1, -98, 5.5, 60, 75)],
+  jets: [...flameGate(1, 0, -36), ...ventRow(0, -41, 4, 60, 75), ...flameGate(1, 2.9, -76, [0.5, 1.65, 2.8]), ...ventRow(8.1, -98, 5.5, 60, 75)],
   ferries: [{ id: 'raft', box: { x0: -2, x1: 2, y0: 2.3, y1: 2.9, z0: -70.2, z1: -66.2 }, by: { x: 0, y: 0, z: -14.6 }, period: 480 }],
   spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -27 }, { x: 0, y: 0, z: -47.5 }, { x: 0, y: 2.9, z: -62 }, { x: 0, y: 2.9, z: -87.5 }],
   beacon: { x: 0, y: 8.1, z: -105 },
