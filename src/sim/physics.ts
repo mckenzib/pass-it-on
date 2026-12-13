@@ -8,8 +8,8 @@ export const BODY_HALF = 0.47;      // 0.94 wide
 export const BODY_HEIGHT = 1;
 export const LEDGE_REACH = 0.25;
 
-/** `ride` is the ferry it is, or is carried by. */
-export interface Solid extends Box { body?: boolean; ride?: string }
+/** `ride` is the ferry it is, or is carried by. `floe` is which piece of thin ice it is. */
+export interface Solid extends Box { body?: boolean; ride?: string; ice?: boolean; floe?: number }
 /** Anything the size of a person that moves through solids. */
 export interface Mover extends Vec3 { vx: number; vy: number; vz: number; grounded: boolean }
 

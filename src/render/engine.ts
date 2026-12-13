@@ -1,6 +1,8 @@
 // A small WebGL 2 engine: rounded shapes, one sun with soft shadows, glossy sea, sky, and glowing dots.
 // Everything to draw is queued with put/glow/puff each frame, then drawn by render().
 
+import { Pace } from './pace';
+
 export type V3 = [number, number, number];
 export type Mat = Float32Array;
 export interface Look { top: V3; low: V3; fog: V3; light: V3; ambient: number; sun: V3; haze: number; gloss: number }
@@ -110,8 +112,12 @@ vec3 film(vec3 c){ c*=.92; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(c
 const VERTEX = `layout(location=0) in vec3 p; layout(location=1) in vec3 n; uniform mat4 Mo, VP; out vec3 w, wn, lp;
 void main(){ vec4 a=Mo*vec4(p,1.); w=a.xyz; wn=mat3(Mo)*n; lp=p; gl_Position=VP*a; }`;
 const SOLID = SKY + `in vec3 w, wn, lp; out vec4 o;
-uniform vec3 col, top, eye, fogC; uniform float amb0, alpha, emit, gloss, time, fogD; uniform bool sea; uniform sampler2DShadow sh; uniform mat4 LP;
-float shade(vec3 n){ vec4 a=LP*vec4(w+n*.05,1.); vec3 c=a.xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.; float s=0.; for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s+=texture(sh,vec3(c.xy+vec2(i,j)*.0007,c.z-.0012)); return s/25.; }
+uniform vec3 col, top, eye, fogC; uniform float amb0, alpha, emit, gloss, time, fogD; uniform bool sea; uniform highp sampler2D sh; uniform mat4 LP;
+float shade(vec3 n){ vec4 a=LP*vec4(w+n*.05,1.); vec3 c=a.xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.; 
+  // Compared by hand, as some phones get a shadow sampler wrong. Weighting the outer taps by where we are in the texel keeps edges smooth.
+  vec2 t=c.xy*SIZE-.5, f=fract(t); ivec2 b=ivec2(floor(t)); float s=0.;
+  for(int i=-2;i<=3;i++) for(int j=-2;j<=3;j++){ float k=(i==-2?1.-f.x:i==3?f.x:1.)*(j==-2?1.-f.y:j==3?f.y:1.); s+=k*step(c.z-.0014,texelFetch(sh,clamp(b+ivec2(i,j),ivec2(0),ivec2(int(SIZE)-1)),0).r); }
+  return s/25.; }
 void main(){
   vec3 n=normalize(wn), v=normalize(eye-w); float d=distance(eye,w), fg=1.-exp(-pow(d*fogD,2.));
   if(sea){
@@ -142,7 +148,7 @@ function program(vertex: string, pixel: string): Program {
   const p = gl.createProgram()!;
   for (const [type, body] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, pixel]] as const) {
     const s = gl.createShader(type)!;
-    gl.shaderSource(s, '#version 300 es\nprecision highp float; precision highp sampler2DShadow;\n' + body);
+    gl.shaderSource(s, '#version 300 es\nprecision highp float;\n#define SIZE ' + SHADOW_SIZE + '.\n' + body);
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${gl.getShaderInfoLog(s)}`);
     gl.attachShader(p, s);
@@ -161,8 +167,7 @@ function setUp(): void {
   const shadowMap = gl.createTexture()!, shadowFrame = gl.createFramebuffer()!;
   gl.bindTexture(gl.TEXTURE_2D, shadowMap);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFrame);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
   gl.drawBuffers([gl.NONE]);
@@ -212,6 +217,7 @@ export const puff = (x: number, y: number, z: number, size: number, col: V3, a =
 
 export const camera: { eye: V3; at: V3 } = { eye: [0, 6, 12], at: [0, 0, 0] };
 
+const pace = new Pace();
 let seen: Mat | null = null;
 /** Where a point was on the page in the last picture drawn. */
 export function onPage(x: number, y: number, z: number): { x: number; y: number } | null {
@@ -225,7 +231,8 @@ export function render(look: Look, focus: V3, time: number): void {
   const items = queue, lights = dots;
   queue = []; dots = [];
   if (!gpu || gl.isContextLost()) return;
-  const canvas = gl.canvas as HTMLCanvasElement, dpr = Math.min(devicePixelRatio || 1, 1.75);
+  pace.frame(performance.now());
+  const canvas = gl.canvas as HTMLCanvasElement, dpr = Math.min(devicePixelRatio || 1, 1.75) * pace.sharpness;
   const w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const aspect = w / h, fov = aspect < 1.2 ? 1.12 : 0.9, V = lookAt(camera.eye, camera.at), VP = mul(perspective(fov, aspect, 0.2, 420), V.m);

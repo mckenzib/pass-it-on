@@ -7,8 +7,9 @@ import { SOLUTIONS } from './solutions';
 const left = (s: State) => s.family - s.gen;
 
 describe('every level', () => {
-  test('there are four, numbered in order', () => {
-    expect(LEVELS.map(l => l.id)).toEqual([1, 2, 3, 4]);
+  test('they are numbered in order, four to a world', () => {
+    expect(LEVELS.map(l => l.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(LEVELS.map(l => l.world ?? 'water')).toEqual([...Array(4).fill('water'), ...Array(4).fill('ice')]);
   });
 
   test.each(LEVELS)('$name can be finished', l => {

@@ -1,10 +1,13 @@
 import { moveBalls } from './cannons';
+import { holds, moveBodies, moveFloes, moveWinds, windAt } from './ice';
 import { ferryBox, ferryUnder, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
 import type { Body, BodyKind, GameEvent, Input, Level, State, Vec3 } from './types';
 
 const SPEED = 6.5;
 const JUMP = 11;
+const GRIP = 0.3, AIR_GRIP = 0.15, ICE_GRIP = 0.035;
+const GLIDE_FROM = 1.5;         // moving faster than this on ice, X sends the body gliding
 const SEA = -1.2;
 const FLOAT_Y = -1.3;           // where a drowned body floats
 const KEEP_CLEAR = 1.7;         // no step this close to where the next person appears
@@ -29,6 +32,7 @@ export function createGame(level: Level): State {
     player: null, flight: null, bodies: [],
     gateOpen: Object.fromEntries(level.gates.map(g => [g.button, 0])),
     balls: [], riding: null,
+    floes: (level.floes ?? []).map(() => 0), standingOn: null, onIce: false,
     status: 'play',
     coyote: 0, jumpBuf: 0, jumpHeld: false, stepHeld: false, onBody: false,
     pressed: Object.fromEntries(level.buttons.map(b => [b.id, false])),
@@ -44,6 +48,8 @@ function born(s: State, events: GameEvent[]): void {
   s.jumpBuf = 0;
   s.onBody = false;
   s.riding = null;
+  s.standingOn = null;
+  s.onIce = false;
   events.push({ type: 'born', ...at });
 }
 
@@ -58,6 +64,7 @@ function fixedOf(s: State): Solid[] {
 export function solidsOf(s: State): Solid[] {
   const out = fixedOf(s), ferries = s.level.ferries ?? [];
   for (const f of ferries) out.push({ ...ferryBox(s, f), ride: f.id });
+  (s.level.floes ?? []).forEach((f, i) => { if (holds(s, i)) out.push({ ...f, floe: i }); });
   for (const b of s.bodies) {
     const ride = ferries.find(f => f.id === b.on)?.id;
     out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true, ride });
@@ -90,7 +97,8 @@ export function stepHeight(s: State): number {
 
 function leave(s: State, kind: BodyKind, y: number, on: string | null, events: GameEvent[]): void {
   const p = s.player!;
-  const body: Body = { x: p.x, y, z: p.z, gen: s.gen, kind, age: 0, dropFrom: p.y - y, on };
+  const body: Body = { x: p.x, y, z: p.z, gen: s.gen, kind, age: 0, dropFrom: p.y - y, on, glide: null, fall: null };
+  if (kind === 'stay' && on === null && p.grounded && s.onIce && Math.hypot(p.vx, p.vz) > GLIDE_FROM) body.glide = { vx: p.vx, vz: p.vz };
   s.bodies.push(body);
   s.usedHere++;
   events.push({ type: kind === 'stay' ? 'stay' : 'lost', x: p.x, y, z: p.z });
@@ -138,6 +146,9 @@ export function step(s: State, input: Input): GameEvent[] {
   updateButtons(s, events);
   if (s.status !== 'play') return events;
   s.tick++;
+  if (s.level.winds?.length) moveWinds(s, events);
+  if (s.level.floes?.length) moveFloes(s, events);
+  if (s.bodies.some(b => b.glide || b.fall !== null)) moveBodies(s, solidsOf(s).filter(o => !o.body));
   if (s.level.ferries?.length) moveFerries(s, fixedOf(s));
   if (s.level.cannons?.length && moveBalls(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events)) {
     leave(s, 'shot', stepHeight(s), ferryUnder(s, s.player!), events);
@@ -153,8 +164,9 @@ export function step(s: State, input: Input): GameEvent[] {
 
   // Steer
   const n = Math.hypot(input.x, input.z) || 1;
-  const grip = p.grounded ? 0.3 : 0.15;
-  p.vx = mix(p.vx, (input.x / n) * SPEED, grip);
+  const grip = !p.grounded ? AIR_GRIP : s.onIce ? ICE_GRIP : GRIP;
+  const wind = s.level.winds?.length ? windAt(s, p, solidsOf(s)) : 0;
+  p.vx = mix(p.vx, (input.x / n) * SPEED + wind, wind ? Math.max(grip, AIR_GRIP) : grip);
   p.vz = mix(p.vz, (input.z / n) * SPEED, grip);
 
   // Jump, with coyote time and a buffered press
@@ -171,6 +183,8 @@ export function step(s: State, input: Input): GameEvent[] {
   const wasAir = !p.grounded, fell = p.vy;
   const ground = slide(p, solidsOf(s), 1 / 60);
   s.onBody = ground?.body === true;
+  s.standingOn = ground?.floe ?? null;
+  s.onIce = ground?.ice === true;
   if (ground) s.riding = ground.ride ?? null;
   if (p.grounded) p.from = p.y;
   if (!p.grounded && !wasAir && p.vy <= 0) p.vy = Math.max(p.vy, -0.5);

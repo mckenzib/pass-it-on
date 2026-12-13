@@ -1,3 +1,13 @@
 export const SAND = '#f7e3b8', MINT = '#6fdba0', LILAC = '#9a8cf2', PINK = '#ff9fb0', ROCK = '#6a62b8', SKY = '#69c3f0';
 /** How far down land and tall walls go: well under the sea. */
 export const DEEP = -5;
+// The ice world
+export const SNOW = '#f6faff', FROST = '#9db9ea', ICE = '#63c4f2', DEEP_ICE = '#3f93d6', FROZEN = '#8794dc';
+
+/** A full-width stretch of snow or ice at height y, from z0 back to z1. */
+export const snow = (y: number, z1: number, z0: number, half = 5.5) => ({ x0: -half, x1: half, y0: DEEP, y1: y, z0, z1, side: FROST, cap: SNOW });
+export const ice = (y: number, z1: number, z0: number, x0 = -5.5, x1 = 5.5) => ({ x0, x1, y0: DEEP, y1: y, z0, z1, side: DEEP_ICE, cap: ICE, ice: true });
+/** Thin ice: a square `size` across, centred on (x, z) with its top at y. */
+export const floe = (x: number, z: number, y = 0, size = 2.8) => ({ x0: x - size / 2, x1: x + size / 2, y0: y - 0.35, y1: y, z0: z - size / 2, z1: z + size / 2 });
+/** Gusts too strong to stand up to, with lulls just long enough for a dash. */
+export const blizzard = (way: 1 | -1, y: number, z1: number, z0: number) => ({ box: { x0: -9, x1: 9, y0: y, y1: y + 7, z0, z1 }, push: 14 * way, on: 90, off: 54 });

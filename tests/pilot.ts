@@ -1,4 +1,5 @@
 import { createGame, step } from '../src/sim/game';
+import { windNow } from '../src/sim/ice';
 import { ferryBox } from '../src/sim/movers';
 import type { Input, Level, Player, State } from '../src/sim/types';
 
@@ -28,7 +29,7 @@ export class Pilot {
       const p = s.player;
       if (s.gen !== gen) { if (p) return this; this.wait(1); continue; }
       if (!p) { this.wait(1); continue; }
-      const dx = toward(at(toX) - p.x), dz = toward(at(toZ) - p.z);
+      const dx = this.steer(at(toX) - p.x, p.vx), dz = this.steer(at(toZ) - p.z, p.vz);
       if (!dx && !dz && p.grounded && !jumpAt?.(p) && Math.hypot(p.vx, p.vz) < 0.3) return this;
       // A new jump needs the key let go first, just as for a person.
       if (p.grounded) jumping = !this.inputs[this.inputs.length - 1]?.jump && (jumpAt?.(p) ?? false);
@@ -36,6 +37,19 @@ export class Pilot {
     }
     const p = s.player;
     throw new Error(`Timed out heading for ${at(toX)}, ${at(toZ)}; at ${p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}` : 'nobody'}`);
+  }
+
+  /** Which key to hold to cover a distance. On ice, it brakes early, as a person learns to. */
+  private steer(d: number, v: number): -1 | 0 | 1 {
+    if (!this.s.onIce) return toward(d);
+    const want = Math.max(-6.5, Math.min(6.5, d * 1.3));
+    return Math.abs(want - v) < 0.25 ? 0 : want > v ? 1 : -1;
+  }
+  /** Waits for a wind to have just dropped. */
+  lull(wind: number): this {
+    const w = this.s.level.winds![wind];
+    this.until(s => windNow(s, w) === 1);
+    return this.until(s => windNow(s, w) === 0);
   }
 
   /** Stands still until something is so. */
@@ -55,10 +69,10 @@ export class Pilot {
     return this.go(() => (b().x0 + b().x1) / 2, () => (b().z0 + b().z1) / 2);
   }
   /** Waits for a cannonball to clear x, then runs past its lane at z. */
-  dash(x: number, lane: number): this {
+  dash(x: number, lane: number, past = 1.5): this {
     this.go(x, lane + 1.5);
     this.until(s => s.balls.some(b => Math.abs(b.z - lane) < 0.1 && (b.x - x) * Math.sign(b.vx) > 0.8 && (b.x - x) * Math.sign(b.vx) < 2));
-    return this.go(x, lane - 1.5);
+    return this.go(x, lane - past);
   }
 
   /** Walks to (x, z) and stops there as a step. */

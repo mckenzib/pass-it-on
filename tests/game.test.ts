@@ -57,7 +57,7 @@ describe('moving', () => {
 
   test('you can jump up through a body and land on it', () => {
     const s = createGame(flatLevel());
-    for (const y of [0, 1.45, 3]) s.bodies.push({ x: 0, y, z: 0, gen: 0, kind: 'stay', age: 0, dropFrom: 0, on: null });
+    for (const y of [0, 1.45, 3]) s.bodies.push({ x: 0, y, z: 0, gen: 0, kind: 'stay', age: 0, dropFrom: 0, on: null, glide: null, fall: null });
     moveTo(s, 0, 1, 0);
     let peak = 0;
     for (let i = 0; i < 100; i++) { step(s, press({ jump: i < 40 })); peak = Math.max(peak, s.player!.y); }
@@ -68,7 +68,7 @@ describe('moving', () => {
 
   test('walking into a body does not stop you', () => {
     const s = createGame(flatLevel());
-    s.bodies.push({ x: 0, y: 0, z: 0, gen: 0, kind: 'stay', age: 0, dropFrom: 0, on: null });
+    s.bodies.push({ x: 0, y: 0, z: 0, gen: 0, kind: 'stay', age: 0, dropFrom: 0, on: null, glide: null, fall: null });
     moveTo(s, 3, 0, 0);
     run(s, 60, press({ x: -1 }));
     expect(s.player!.x).toBeLessThan(-1);

@@ -1,24 +1,31 @@
 import { isMuted } from '../audio';
 import { FAMILY_CSS } from '../render/people';
+import { forTouch, onTouch } from './pads';
 import type { State } from '../sim/types';
 
 const el = (id: string): HTMLElement => document.getElementById(id)!;
 export const clockText = (ticks: number): string => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 
+/** What a panel's extra buttons can do. On a phone they stand in for keys. */
+export type Do = 'restart' | 'map' | 'mute';
+const LABEL: Record<Do, () => string> = { restart: () => 'Start over', map: () => 'Map', mute: () => (isMuted() ? 'Turn sound on' : 'Turn sound off') };
+
 /** Space and Enter work everywhere, so the button is for clicks only. All text here is our own, so it can carry simple markup. */
-function panel(title: string, body: string, go = '', small = ''): void {
+function panel(title: string, body: string, go = '', small = '', more: Do[] = []): void {
+  // A phone has no keys to press, so it gets buttons in place of the small print.
+  if (onTouch()) { go = go.replace(/^Press space (to|for) (the )?/, ''); go = go && go[0].toUpperCase() + go.slice(1); small = ''; } else more = [];
   const p = el('panel');
   p.hidden = false;
-  p.innerHTML = `<h1>${title}</h1><p>${body}</p>${go && `<button type="button" tabindex="-1" class="go">${go}</button>`}${small && `<small>${small}</small>`}`;
+  p.innerHTML = `<h1>${title}</h1><p>${body}</p>${go && `<button type="button" tabindex="-1" class="go">${go}</button>`}${small && `<small>${small}</small>`}${more.length ? `<div class="more">${more.map(d => `<button type="button" tabindex="-1" data-do="${d}">${LABEL[d]()}</button>`).join('')}</div>` : ''}`;
 }
 let hintText = '', hudText = '';
 
 export const screens = {
   title: () => panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes.'),
-  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the level over. Escape goes to the map.'),
+  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the level over. Escape goes to the map.', ['restart', 'map', 'mute']),
   won: (left: number, target: number, ticks: number, last: boolean) => panel('Passed on!',
     `${left} of the family made it, in ${clockText(ticks)}.<br>${left > target ? 'That’s better than the target!' : left === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
-    last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.'),
+    last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.', last ? ['restart'] : ['restart', 'map']),
   broken: (why: string) => panel('Sorry', why),
   hide: () => { el('panel').hidden = true; },
   /** The family and clock, or only the mute sign when there is no game on. */
@@ -33,7 +40,8 @@ export const screens = {
     el('left').innerHTML = FAMILY_CSS.slice(0, s.family).map((c, i) => `<span class="life" style="background:${i < s.gen ? 'rgba(255,255,255,.16)' : c}"></span>`).join('');
     el('left').setAttribute('aria-label', `${s.family - s.gen} of the family left`);
   },
-  hint: (text: string) => {
+  hint: (words: string) => {
+    const text = forTouch(words);
     if (text === hintText) return;
     hintText = text;
     const h = el('hint');

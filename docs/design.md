@@ -24,10 +24,12 @@ Ben wants something unique and fun to play on the web, beyond the simple games h
 | World | Levels | Look | Obstacles |
 |---|---|---|---|
 | Water | 1 to 4 | As it is now: sea, islands, morning to afternoon | Gaps, ledges, spikes, buttons and gates, tall walls, ferries, lifts, cannons |
-| Ice | 5 to 8 | To be designed | To be designed |
+| Ice | 5 to 8 | Snow, pine trees and a cold sky, morning to afternoon | Slippery ice (a body left while sliding glides on), thin ice that breaks, blizzards that a body shelters you from |
 | Lava | 9 to 12 | To be designed | To be designed |
 
 Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall. Levels 3 and 4 mix in the most.
+
+Ice levels: 5 Slip and Slide, 6 Thin Ice, 7 Windbreak, 8 The Frozen Peak.
 
 **Family size:** each level has its own, usually nine to twelve. It starts as the fewest bodies the level needs, plus three spare, and gets adjusted after play-testing.
 
@@ -49,7 +51,7 @@ Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall
 ## Controls
 
 - **Keyboard:** arrow keys or WASD to move, space to jump, X to become a step. P pauses, M mutes, R restarts the level.
-- **Touch:** a thumb stick on the left, and Jump and Step buttons on the right. Works with the phone held either way.
+- **Touch:** a thumb stick on the left, and Jump and Stop buttons on the right, with a pause button that leads to starting over, the map and sound. Works with the phone held either way.
 
 ## Look and sound
 
@@ -69,7 +71,7 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 - **Saving:** progress and best scores stay in the player's own browser. No accounts, and no data is collected.
 - **Game rules kept separate from drawing,** so a script can play levels without a screen.
 - **Automatic checks:** every level has a recorded solution that must still finish after each change, so no level can become impossible unnoticed. The trap Ben found in the test gets its own check.
-- **Devices:** current Chrome, Safari, Firefox and Edge, on computers and phones. It should run smoothly on an ordinary recent phone, lowering shadow quality if needed.
+- **Devices:** current Chrome, Safari, Firefox and Edge, on computers and phones. It should run smoothly on an ordinary recent phone, lowering picture sharpness if needed.
 
 ## Order of work
 

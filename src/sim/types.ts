@@ -5,22 +5,33 @@ export interface Input { x: -1 | 0 | 1; z: -1 | 0 | 1; jump: boolean; step: bool
 
 export type BodyKind = 'stay' | 'float' | 'spike' | 'shot';
 /** A body is a solid 0.94 wide and 1 tall; y is its base. `on` is the id of the button it sits on or the ferry it rides. */
-export interface Body extends Vec3 { gen: number; kind: BodyKind; age: number; dropFrom: number; on: string | null }
+export interface Body extends Vec3 { gen: number; kind: BodyKind; age: number; dropFrom: number; on: string | null;
+  /** Speed along the ground while it glides over ice. */
+  glide: { vx: number; vz: number } | null;
+  /** Speed up or down while it falls. */
+  fall: number | null }
 
 /** A platform that slides out by `by` and back once every `period` ticks. With only y, it is a lift. */
 export interface Ferry { id: string; box: Box; by: Vec3; period: number }
 /** Fires along x every `every` ticks, starting at `after`. Its balls fly flat and vanish after `range`. */
 export interface Cannon extends Vec3 { dir: 1 | -1; every: number; after?: number; speed: number; range: number }
 
+/** Pushes along x at `push` a second, for `on` ticks in every `on + off`. With `off` 0 it never stops. */
+export interface Wind { box: Box; push: number; on: number; off: number; after?: number }
+export type World = 'water' | 'ice' | 'lava';
+
 export interface Level {
   id: number; name: string; time: 'morning' | 'afternoon' | 'sunset' | 'night'; minBodies: number; target: number;
-  lands: (Box & { side: string; cap: string })[]; walls: (Box & { color: string })[]; spikes: Box[];
+  lands: (Box & { side: string; cap: string; ice?: boolean })[]; walls: (Box & { color: string })[]; spikes: Box[];
   buttons: ({ id: string } & Vec3)[]; gates: (Box & { button: string })[];
   spots: Vec3[]; beacon: Vec3; tips: { spot: number; before: string; after: string }[]; trees: [number, number, number, number][];
-  ferries?: Ferry[]; cannons?: Cannon[];
+  ferries?: Ferry[]; cannons?: Cannon[]; winds?: Wind[];
+  /** Thin ice: breaks soon after anyone stands on it, and grows back. */
+  floes?: Box[];
+  world?: World;
 }
 
-export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' } & Vec3;
+export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' | 'crack' | 'break' | 'gust' } & Vec3;
 
 export interface Player extends Vec3 { vx: number; vy: number; vz: number; from: number; grounded: boolean }
 
@@ -33,6 +44,11 @@ export interface State {
   balls: (Vec3 & { vx: number; left: number })[];
   /** The ferry carrying the person, kept through a jump until they land somewhere else. */
   riding: string | null;
+  /** Ticks since each piece of thin ice was first stood on; 0 is whole. */
+  floes: number[];
+  standingOn: number | null;
+  /** Standing on slippery ice. */
+  onIce: boolean;
   status: 'play' | 'won' | 'lost';
   // Private bookkeeping for the rules.
   coyote: number;        // ticks left in which a jump still works after leaving the ground

@@ -1,5 +1,6 @@
-import { BODY_HALF, BODY_HEIGHT, hits, PLAYER_HALF, type Solid } from './physics';
-import type { Body, Box, Ferry, State, Vec3 } from './types';
+import { inside } from './ice';
+import { hits, PLAYER_HALF, type Solid } from './physics';
+import type { Box, Ferry, State, Vec3 } from './types';
 
 const EDGE = 1e-3;
 /** How far above a ferry someone can stop and still ride along. */
@@ -24,9 +25,6 @@ export function ferryUnder(s: State, p: Vec3): string | null {
   }
   return null;
 }
-
-const inside = (b: Body, s: Solid): boolean =>
-  b.x - BODY_HALF < s.x1 - EDGE && b.x + BODY_HALF > s.x0 + EDGE && b.z - BODY_HALF < s.z1 - EDGE && b.z + BODY_HALF > s.z0 + EDGE && b.y < s.y1 - EDGE && b.y + BODY_HEIGHT > s.y0 + EDGE;
 
 /** Moves each ferry on to this tick, with everyone on it. `fixed` is everything solid that stays put. */
 export function moveFerries(s: State, fixed: Solid[]): void {
