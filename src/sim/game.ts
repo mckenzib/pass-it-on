@@ -1,4 +1,4 @@
-import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, slide, type Solid } from './physics';
+import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
 import type { Body, BodyKind, GameEvent, Input, Level, State, Vec3 } from './types';
 
 const SPEED = 6.5;
@@ -174,7 +174,8 @@ export function step(s: State, input: Input): GameEvent[] {
   }
 
   for (const sp of level.spikes) {
-    if (p.x > sp.x0 && p.x < sp.x1 && p.z > sp.z0 && p.z < sp.z1 && p.y < sp.y1 - SPIKE_DEPTH && p.y > sp.y0) {
+    // Any part of the person counts, so nobody can tiptoe along the rim.
+    if (p.x > sp.x0 - PLAYER_HALF && p.x < sp.x1 + PLAYER_HALF && p.z > sp.z0 - PLAYER_HALF && p.z < sp.z1 + PLAYER_HALF && p.y < sp.y1 - SPIKE_DEPTH && p.y > sp.y0) {
       leave(s, 'spike', sp.y1 - SPIKE_BODY_SINK, null, events);
       return events;
     }
