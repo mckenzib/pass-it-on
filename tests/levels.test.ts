@@ -7,8 +7,8 @@ import { SOLUTIONS } from './solutions';
 
 describe('every level', () => {
   test('they are numbered in order, four to a world', () => {
-    expect(LEVELS.map(l => l.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(LEVELS.map(l => l.world ?? 'water')).toEqual([...Array(4).fill('water'), ...Array(4).fill('ice')]);
+    expect(LEVELS.map(l => l.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(LEVELS.map(l => l.world ?? 'water')).toEqual([...Array(4).fill('water'), ...Array(4).fill('ice'), ...Array(4).fill('lava')]);
   });
 
   test.each(LEVELS)('$name can be finished', l => {

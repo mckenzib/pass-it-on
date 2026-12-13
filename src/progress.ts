@@ -16,7 +16,7 @@ export function browserStore(): Storage | null {
 const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 function bodyFrom(v: unknown): Body | null {
   const b = v as Partial<Body> | null;
-  if (!b || ![b.x, b.y, b.z].every(Number.isFinite) || !count(b.gen) || !['float', 'spike', 'stay', 'shot'].includes(b.kind!)) return null;
+  if (!b || ![b.x, b.y, b.z].every(Number.isFinite) || !count(b.gen) || !['float', 'spike', 'stay', 'shot', 'burnt'].includes(b.kind!)) return null;
   return { x: b.x!, y: b.y!, z: b.z!, gen: b.gen, kind: b.kind!, age: Number(b.age) || 0, dropFrom: Number(b.dropFrom) || 0, on: typeof b.on === 'string' ? b.on : null, glide: null, fall: null };
 }
 function resumeFrom(v: unknown): Resume | null {

@@ -1,4 +1,5 @@
 import { createGame, step } from '../src/sim/game';
+import { jetNow, tideLevel } from '../src/sim/fire';
 import { windNow } from '../src/sim/ice';
 import { ferryBox } from '../src/sim/movers';
 import type { Input, Level, Player, State } from '../src/sim/types';
@@ -50,6 +51,19 @@ export class Pilot {
     const w = this.s.level.winds![wind];
     this.until(s => windNow(s, w) === 1);
     return this.until(s => windNow(s, w) === 0);
+  }
+
+  /** Waits for a flame that comes and goes to have just gone out. */
+  flameOut(jet: number): this {
+    const j = this.s.level.jets![jet];
+    this.until(s => jetNow(s, j));
+    return this.until(s => !jetNow(s, j));
+  }
+  /** Waits for the lava to have just drained. */
+  ebb(tide: number): this {
+    const t = this.s.level.tides![tide], low = (s: State) => tideLevel(s, t) < t.box.y0 + 0.05;
+    this.until(s => !low(s));
+    return this.until(low);
   }
 
   /** Stands still until something is so. */

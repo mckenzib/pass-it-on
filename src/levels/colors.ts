@@ -11,3 +11,18 @@ export const ice = (y: number, z1: number, z0: number, x0 = -5.5, x1 = 5.5) => (
 export const floe = (x: number, z: number, y = 0, size = 2.8) => ({ x0: x - size / 2, x1: x + size / 2, y0: y - 0.35, y1: y, z0: z - size / 2, z1: z + size / 2 });
 /** Gusts too strong to stand up to, with lulls just long enough for a dash. */
 export const blizzard = (way: 1 | -1, y: number, z1: number, z0: number) => ({ box: { x0: -9, x1: 9, y0: y, y1: y + 7, z0, z1 }, push: 14 * way, on: 90, off: 54 });
+// The fire world
+export const ASH = '#6f6280', BASALT = '#4a3a52', EMBER = '#6b2f3c';
+/** A stretch of dark rock at height y, from z0 back to z1. */
+export const rock = (y: number, z1: number, z0: number, half = 5.5) => ({ x0: -half, x1: half, y0: DEEP, y1: y, z0, z1, side: BASALT, cap: ASH });
+/** Low ground that the lava floods. */
+export const lowRock = (y: number, z1: number, z0: number, half = 4) => ({ ...rock(y, z1, z0, half), side: EMBER, cap: '#54404f' });
+/** The lava over low ground at height y: high enough to burn anyone on the ground, not anyone on somebody's back. */
+export const flood = (y: number, z1: number, z0: number, period = 240, after = 0) => ({ box: { x0: -9, x1: 9, y0: y - 0.7, y1: y + 0.75, z0, z1 }, period, after });
+/** A row of vents right across a path, too close together to slip between. */
+export const ventRow = (y: number, z: number, half: number, on = 60, off = 0, after = 0) => {
+  const n = Math.ceil((half * 2 - 1) / 1.25);
+  return Array.from({ length: n + 1 }, (_, i) => ({ x: -half + 0.5 + (i * (half * 2 - 1)) / n, y, z, way: 'up' as const, reach: 3, on, off, after }));
+};
+/** Two flame throwers, one over the other: too tall to jump. They blow along x from just beside the path. */
+export const flameGate = (way: 1 | -1, y: number, z: number, side = 7) => [0.5, 1.6].map(up => ({ x: -way * side, y: y + up, z, way, reach: side * 2, on: 60, off: 0 }));

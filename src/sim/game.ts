@@ -1,4 +1,5 @@
 import { moveBalls } from './cannons';
+import { burns } from './fire';
 import { holds, moveBodies, moveFloes, moveWinds, windAt } from './ice';
 import { ferryBox, ferryUnder, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
@@ -170,6 +171,14 @@ export function step(s: State, input: Input): GameEvent[] {
   if (s.level.ferries?.length) moveFerries(s, fixedOf(s));
   if (s.level.cannons?.length && moveBalls(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events)) {
     leave(s, 'shot', stepHeight(s), ferryUnder(s, s.player!), events);
+    return events;
+  }
+
+  const burnt = s.level.jets?.length || s.level.tides?.length ? burns(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events) : null;
+  if (burnt) {
+    events.push({ type: 'burn', x: s.player!.x, y: s.player!.y, z: s.player!.z });
+    s.player!.z = burnt.z;
+    leave(s, 'burnt', stepHeight(s), ferryUnder(s, s.player!), events);
     return events;
   }
 

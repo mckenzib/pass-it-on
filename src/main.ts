@@ -74,7 +74,8 @@ function hintFor(s: State): string {
   return tip ? (s.usedHere ? tip.after : tip.before) : '';
 }
 
-/** Cannons and winds further off are seen but not heard. */
+const LOCAL = new Set(['fire', 'gust', 'flame', 'tide']);
+/** Cannons, winds, flames and floods further off are seen but not heard. */
 const near = (z: number) => Math.abs(z - (game.player?.z ?? Infinity)) < 12;
 
 function readControls(): Input {
@@ -85,8 +86,9 @@ function readControls(): Input {
 function tick(): void {
   if (note.ticks > 0) note.ticks--;
   const events = step(game, script.shift() ?? readControls());
+  const heard = new Set<string>();      // a whole row of vents lights with one sound
   for (const e of events) {
-    if ((e.type !== 'fire' && e.type !== 'gust') || near(e.z)) play(e);
+    if (!LOCAL.has(e.type) || (near(e.z) && !heard.has(e.type))) { play(e, game.level.world); heard.add(e.type); }
     if (e.type === 'refused') note = { text: 'Not here. The next one needs room to arrive.', ticks: 120 };
     if (e.type === 'checkpoint') note = { text: 'Checkpoint! Here’s a fresh family.', ticks: 90 };
     if (e.type === 'out') waiting = RETRY_TICKS;

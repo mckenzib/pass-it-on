@@ -3,7 +3,7 @@ export interface Box { x0: number; x1: number; y0: number; y1: number; z0: numbe
 /** Held state. z -1 is away from the camera. The sim finds the rising edges itself. */
 export interface Input { x: -1 | 0 | 1; z: -1 | 0 | 1; jump: boolean; step: boolean }
 
-export type BodyKind = 'stay' | 'float' | 'spike' | 'shot';
+export type BodyKind = 'stay' | 'float' | 'spike' | 'shot' | 'burnt';
 /** A body is a solid 0.94 wide and 1 tall; y is its base. `on` is the id of the button it sits on or the ferry it rides. */
 export interface Body extends Vec3 { gen: number; kind: BodyKind; age: number; dropFrom: number; on: string | null;
   /** Speed along the ground while it glides over ice. */
@@ -18,6 +18,10 @@ export interface Cannon extends Vec3 { dir: 1 | -1; every: number; after?: numbe
 
 /** Pushes along x at `push` a second, for `on` ticks in every `on + off`. With `off` 0 it never stops. */
 export interface Wind { box: Box; push: number; on: number; off: number; after?: number }
+/** A flame from (x, y, z), going up or along x, lit for `on` ticks in every `on + off`. With `off` 0 it never goes out. */
+export interface Jet { x: number; y: number; z: number; way: 'up' | 1 | -1; reach: number; on: number; off: number; after?: number }
+/** Lava that floods an area: from the bottom of the box up to its top and back, every `period` ticks. */
+export interface Tide { box: Box; period: number; after?: number }
 export type World = 'water' | 'ice' | 'lava';
 
 export interface Level {
@@ -27,13 +31,13 @@ export interface Level {
   lands: (Box & { side: string; cap: string; ice?: boolean })[]; walls: (Box & { color: string })[]; spikes: Box[];
   buttons: ({ id: string } & Vec3)[]; gates: (Box & { button: string })[];
   spots: Vec3[]; beacon: Vec3; tips: { spot: number; before: string; after: string }[]; trees: [number, number, number, number][];
-  ferries?: Ferry[]; cannons?: Cannon[]; winds?: Wind[];
+  ferries?: Ferry[]; cannons?: Cannon[]; winds?: Wind[]; jets?: Jet[]; tides?: Tide[];
   /** Thin ice: breaks soon after anyone stands on it, and grows back. */
   floes?: Box[];
   world?: World;
 }
 
-export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' | 'crack' | 'break' | 'gust' } & Vec3;
+export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' | 'crack' | 'break' | 'gust' | 'burn' | 'flame' | 'tide' } & Vec3;
 
 export interface Player extends Vec3 { vx: number; vy: number; vz: number; from: number; grounded: boolean }
 
