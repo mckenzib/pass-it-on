@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pass It On (rough test)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0ea; }
+  body { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #top { position: fixed; top: 18px; left: 22px; right: 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 800; font-size: 20px; pointer-events: none; }
+  .chip { background: rgba(20,24,60,.62); border-radius: 99px; padding: 9px 18px; display: flex; gap: 7px; align-items: center; }
+  .life { width: 17px; height: 17px; border-radius: 5px; }
+  #hint { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 76px); background: rgba(20,24,60,.8); border-radius: 18px; padding: 13px 24px; font-weight: 700; font-size: 20px; line-height: 1.35; text-align: center; text-wrap: balance; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 24px; cursor: pointer; background: radial-gradient(ellipse at center, rgba(18,20,60,.62), rgba(18,20,60,.22)); }
+  #panel[hidden] { display: none; }
+  #panel h1 { margin: 0; font-size: clamp(50px, 10vw, 112px); line-height: 1; font-weight: 900; letter-spacing: -.02em; text-shadow: 0 5px 0 rgba(20,24,60,.35); }
+  #panel p { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.45; max-width: 560px; text-wrap: balance; text-shadow: 0 1px 8px rgba(20,24,60,.7); }
+  #panel b.go { margin-top: 12px; background: #ffd65a; color: #43260a; border-radius: 99px; padding: 15px 34px; font-size: 22px; }
+  #panel small { font-size: 16px; font-weight: 700; text-shadow: 0 1px 8px rgba(20,24,60,.8); }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Pass It On, a 3D platform game"></canvas>
+<div id="top"><div class="chip" id="left"></div><div class="chip" id="right"></div></div>
+<div id="hint" role="status"></div>
+<div id="panel"></div>
+<script>
+// THROWAWAY PROTOTYPE: is this twist fun to play with?
+// ================= Small 3D engine (no libraries) =================
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hex = s => [1, 3, 5].map(i => (parseInt(s.slice(i, i + 2), 16) / 255) ** 2.2);
+const view = $('view'), gl = view.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+if (!gl) { $('panel').innerHTML = '<p>This test needs WebGL 2, and this browser does not have it turned on.</p>'; throw new Error('no webgl2'); }
+
+// ---- Matrices (column-major) ----
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const T = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+const S = (x, y = x, z = x) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
+const RX = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); };
+const RY = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); };
+const RZ = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); };
+const M = (...m) => m.reduce(mul);
+function lookAt(e, t) { const z = norm([e[0] - t[0], e[1] - t[1], e[2] - t[2]]), x = norm(cross([0, 1, 0], z)), y = cross(z, x);
+  return { m: new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]), x, y, z }; }
+const persp = (f, a, n, r) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (r + n) / (n - r), -1, 0, 0, 2 * r * n / (n - r), 0]); };
+const ortho = (s, n, f) => new Float32Array([1 / s, 0, 0, 0, 0, 1 / s, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+
+// ---- Shapes ----
+function mesh(v, ix) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  [[0, 3, 0], [1, 3, 12], [2, 2, 24]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix), gl.STATIC_DRAW);
+  gl.bindVertexArray(null); return { vao, n: ix.length };
+}
+const boxes = new Map();
+function rbox(w, h, d, r = .15, k = 4) {          // a box with rounded edges, centred on 0
+  const key = [w, h, d, r, k].join(); if (boxes.has(key)) return boxes.get(key);
+  const H = [w / 2, h / 2, d / 2]; r = Math.min(r, ...H); const v = [], ix = [];
+  const line = a => { const o = []; for (let i = 0; i <= k; i++) o.push(-H[a] + r - r * Math.tan((1 - i / k) * Math.PI / 4)); return [...o, ...o.map(x => -x).reverse()]; };
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const b = (a + 1) % 3, c = (a + 2) % 3, B = line(b), C = line(c), base = v.length / 8;
+    for (const x of B) for (const y of C) {
+      const p = []; p[a] = s * H[a]; p[b] = x; p[c] = y;
+      const inn = p.map((q, i) => clamp(q, -H[i] + r, H[i] - r)), n = norm(p.map((q, i) => q - inn[i]));
+      v.push(...inn.map((q, i) => q + n[i] * r), ...n, 0, 0);
+    }
+    for (let i = 0; i < B.length - 1; i++) for (let j = 0; j < C.length - 1; j++) { const q = base + i * C.length + j, t = q + C.length; s > 0 ? ix.push(q, t, q + 1, t, t + 1, q + 1) : ix.push(q, q + 1, t, t, q + 1, t + 1); }
+  }
+  const m = mesh(v, ix); boxes.set(key, m); return m;
+}
+const ball = rbox(1, 1, 1, .5, 7);
+function cone(r0, r1, h, seg = 24) {               // stands on y = 0
+  const v = [], ix = [], ny = (r0 - r1) / h;
+  for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), n = norm([c, ny, s]); v.push(c * r0, 0, s * r0, ...n, 0, 0, c * r1, h, s * r1, ...n, 0, 0); }
+  for (let i = 0; i < seg; i++) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  const t = v.length / 8; v.push(0, h, 0, 0, 1, 0, 0, 0);
+  for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; v.push(Math.cos(a) * r1, h, Math.sin(a) * r1, 0, 1, 0, 0, 0); if (i) ix.push(t, t + i + 1, t + i); }
+  return mesh(v, ix);
+}
+const sheet = (() => { const v = [], ix = [], n = 10; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) v.push(i / n - .5, j / n, 0, 0, 0, 1, i / n, j / n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i, t = q + n + 1; ix.push(q, q + 1, t, q + 1, t + 1, t); } return mesh(v, ix); })();
+const floor = mesh([-1, 0, -1, 0, 1, 0, 0, 0, 1, 0, -1, 0, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0], [0, 2, 1, 1, 2, 3]);
+const ring = (() => { const v = [], ix = [], n = 40; for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); v.push(c, 0, s, 0, 1, 0, 0, 0, c * .78, 0, s * .78, 0, 1, 0, 0, 0); if (i < n) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } return mesh(v, ix); })();
+
+function picture(w, h, paint) {                    // a drawing used as a paper cut-out
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g, w, h);
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); return t;
+}
+
+// ---- Shaders ----
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp sampler2DShadow;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+  return { p, u };
+}
+const SKY = `uniform vec3 skyTop, skyLow, sunC, sun;
+vec3 skyAt(vec3 d){ float h=clamp(d.y*1.6+.12,0.,1.); vec3 c=mix(skyLow,skyTop,pow(h,.7)); float s=max(dot(d,sun),0.); return c+sunC*(pow(s,10.)*.12+pow(s,300.)*1.2); }
+vec3 film(vec3 c){ c*=.92; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }`;
+const VS = `layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t;
+uniform mat4 Mo, VP; uniform vec3 bend; out vec3 w, wn, lp; out vec2 uv;
+void main(){ vec3 q=p; q.z+=bend.x*t.y*t.y+bend.y*sin(t.y*5.+bend.z)*t.y; vec4 a=Mo*vec4(q,1.); w=a.xyz; wn=mat3(Mo)*n; lp=p; uv=t; gl_Position=VP*a; }`;
+const main = prog(VS, SKY + `in vec3 w, wn, lp; in vec2 uv; out vec4 o;
+uniform vec3 col, top, eye, fogC; uniform float amb0, alpha, emit, gloss, time, grain, fogD; uniform int mode; uniform sampler2D tex; uniform sampler2DShadow sh; uniform mat4 LP;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+float shade(vec3 n){ vec4 a=LP*vec4(w+n*.05,1.); vec3 c=a.xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.; float s=0.; for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s+=texture(sh,vec3(c.xy+vec2(i,j)*.0007,c.z-.0012)); return s/25.; }
+void main(){
+  vec3 n=normalize(wn), v=normalize(eye-w), c=col; float a=alpha, d=distance(eye,w);
+  if(mode==1){ vec4 t=texture(tex,uv); if(t.a<.5) discard; c=t.rgb*col; c=mix(c,top*(.4+.8*dot(c,vec3(.33))),.62*step(.01,distance(top,col))); if(!gl_FrontFacing) n=-n; n=normalize(n+vec3(0,.35,0)); }
+  else if(mode==2){ // glossy sea
+    vec2 q=w.xz; vec2 r=vec2(0); for(int i=0;i<5;i++){ float f=.35*pow(1.7,float(i)); vec2 k=vec2(cos(float(i)*2.1+.4),sin(float(i)*2.1+.4)); r+=k*cos(dot(q,k)*f+time*(.8+float(i)*.3))*.07; }
+    r*=1./(1.+d*.02); n=normalize(vec3(r.x,1.,r.y)); float F=.04+.8*pow(1.-max(dot(n,v),0.),5.); vec3 R=reflect(-v,n); R.y=abs(R.y);
+    float s=shade(vec3(0,1,0)); c=mix(mix(col,top,.5+r.x*2.5)*(.55+.45*s),skyAt(R),F)+sunC*pow(max(dot(R,sun),0.),220.)*1.6*s;
+    float fg=1.-exp(-pow(d*fogD,2.)); o=vec4(film(mix(c,fogC,fg)),1); return; }
+  else if(mode==3){ // sea made of cut paper strips
+    float z=w.z*.42, row=floor(z+.28*sin(w.x*.9+time*.8)), f=z+.28*sin(w.x*.9+time*.8)-row; c=mix(col,top,.5+.5*sin(row*2.4)); c+=smoothstep(.93,.97,f)*.35; c*=mix(.72,1.,smoothstep(0.,.35,f)); n=vec3(0,1,0); }
+  else { float up=smoothstep(.55,.75,n.y); c=mix(col,top,up); if(emit<.5) c*=mix(.8,1.,clamp(lp.y*.22+.9,0.,1.)); }
+  if(grain>0.){ vec2 g=abs(n.y)>.6?w.xz:(abs(n.x)>.6?w.zy:w.xy); c*=1.+grain*((noise(g*34.)-.5)*.16+(noise(g*vec2(5.,90.))-.5)*.08+(noise(g*1.3)-.5)*.12); }
+  float nl=max(dot(n,sun),0.), s=nl>0.?shade(n):0.;
+  vec3 amb=mix(vec3(.34,.32,.42),mix(skyLow,vec3(1),.35)*amb0,n.y*.5+.5);
+  vec3 L=c*(amb+sunC*nl*s*1.05);
+  vec3 hv=normalize(v+sun); L+=sunC*gloss*(pow(max(dot(n,hv),0.),90.)*.9*s+pow(1.-max(dot(n,v),0.),3.)*.3*skyLow);
+  L=mix(L,c*1.5,emit); float fg=1.-exp(-pow(d*fogD,2.)); o=vec4(film(mix(L,fogC,fg*(1.-emit*.6))),a); }`);
+const dark = prog(VS, `in vec2 uv; uniform int mode; uniform sampler2D tex; void main(){ if(mode==1&&texture(tex,uv).a<.5) discard; }`);
+const sky = prog(`out vec2 q; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.; q=p; gl_Position=vec4(p,1.,1.); }`,
+  SKY + `in vec2 q; uniform vec3 fx,fy,fz; uniform vec2 lens; out vec4 o; void main(){ o=vec4(film(skyAt(normalize(-fz+fx*q.x*lens.x+fy*q.y*lens.y))),1); }`);
+const dots = prog(`layout(location=0) in vec3 p; layout(location=1) in vec3 k; layout(location=2) in vec4 c; uniform mat4 VP; uniform vec3 fx,fy; out vec2 q; out vec4 cc; out float kind;
+void main(){ q=k.xy; cc=c; kind=sign(k.z); gl_Position=VP*vec4(p+(fx*k.x+fy*k.y)*abs(k.z),1.); }`,
+  `in vec2 q; in vec4 cc; in float kind; out vec4 o; void main(){ float r=length(q); if(r>1.) discard; float a=kind>0.?pow(1.-r,2.):smoothstep(1.,.8,r); o=vec4(cc.rgb*cc.a*a, kind>0.?0.:cc.a*a); }`);
+
+const SN = 2048, shTex = gl.createTexture(), shFb = gl.createFramebuffer();
+gl.bindTexture(gl.TEXTURE_2D, shTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SN, SN);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shTex, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const blank = picture(2, 2, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); });
+const dotVao = gl.createVertexArray(), dotBuf = gl.createBuffer(); gl.bindVertexArray(dotVao); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
+[[0, 3, 0], [1, 3, 12], [2, 4, 24]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }); gl.bindVertexArray(null);
+
+// ---- Drawing ----
+let list = [], dotList = [], clock = 0;
+const put = (m, mo, col, o = {}) => list.push({ m, mo, col, ...o });
+const glow = (x, y, z, size, col, a = 1) => dotList.push([x, y, z, size, col, a]);
+const puff = (x, y, z, size, col, a = 1) => dotList.push([x, y, z, -size, col, a]);
+const cam = { e: [0, 6, 12], t: [0, 0, 0] };
+
+function render(look, focus) {
+  const dpr = Math.min(devicePixelRatio || 1, 1.75), w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  const asp = w / h, fov = asp < 1.2 ? 1.12 : .9, V = lookAt(cam.e, cam.t), VP = mul(persp(fov, asp, .2, 420), V.m);
+  const c = focus.map(x => Math.round(x * 4) / 4), L = lookAt([0, 1, 2].map(i => c[i] + look.sun[i] * 60), c), LP = mul(ortho(30, 1, 130), L.m);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+  const send = (P, d) => { gl.uniformMatrix4fv(P.u.Mo, false, d.mo); gl.uniform3fv(P.u.bend, d.bend || [0, 0, 0]); gl.uniform1i(P.u.mode, d.mode ?? (d.tex ? 1 : 0)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, d.tex || blank); gl.bindVertexArray(d.m.vao); };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.viewport(0, 0, SN, SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark.p); gl.uniformMatrix4fv(dark.u.VP, false, LP); gl.uniform1i(dark.u.tex, 0);
+  for (const d of list) if (!d.noShadow) { send(dark, d); gl.drawElements(gl.TRIANGLES, d.m.n, gl.UNSIGNED_INT, 0); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const env = P => { gl.uniform3fv(P.u.skyTop, look.top); gl.uniform3fv(P.u.skyLow, look.low); gl.uniform3fv(P.u.sunC, look.light); gl.uniform3fv(P.u.sun, look.sun); };
+  gl.useProgram(sky.p); env(sky); gl.uniform3fv(sky.u.fx, V.x); gl.uniform3fv(sky.u.fy, V.y); gl.uniform3fv(sky.u.fz, V.z); gl.uniform2f(sky.u.lens, Math.tan(fov / 2) * asp, Math.tan(fov / 2));
+  gl.depthMask(false); gl.bindVertexArray(null); gl.depthFunc(gl.LEQUAL); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+  const P = main; gl.useProgram(P.p); env(P); gl.uniformMatrix4fv(P.u.VP, false, VP); gl.uniformMatrix4fv(P.u.LP, false, LP); gl.uniform3fv(P.u.eye, cam.e); gl.uniform3fv(P.u.fogC, look.fog); gl.uniform1f(P.u.fogD, look.haze); gl.uniform1f(P.u.time, clock); gl.uniform1f(P.u.grain, look.grain || 0); gl.uniform1f(P.u.amb0, look.amb);
+  gl.uniform1i(P.u.tex, 0); gl.uniform1i(P.u.sh, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex);
+  const pass = d => { send(P, d); gl.uniform3fv(P.u.col, d.col); gl.uniform3fv(P.u.top, d.top || d.col); gl.uniform1f(P.u.alpha, d.alpha ?? 1); gl.uniform1f(P.u.emit, d.emit || 0); gl.uniform1f(P.u.gloss, d.gloss ?? look.gloss); gl.drawElements(gl.TRIANGLES, d.m.n, gl.UNSIGNED_INT, 0); };
+  const thin = d => (d.alpha ?? 1) < .995;
+  list.filter(d => !thin(d)).forEach(pass);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); list.filter(thin).forEach(d => { d.tex || d.m === ring ? gl.disable(gl.CULL_FACE) : gl.enable(gl.CULL_FACE); pass(d); }); gl.disable(gl.CULL_FACE);
+  if (dotList.length) {
+    const a = []; for (const [x, y, z, s, k, al] of dotList) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) a.push(x, y, z, i, j, s, ...k.map(q => q ** .4545), al);
+    gl.useProgram(dots.p); gl.uniformMatrix4fv(dots.u.VP, false, VP); gl.uniform3fv(dots.u.fx, V.x); gl.uniform3fv(dots.u.fy, V.y); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.bindVertexArray(dotVao); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, dotList.length * 6); gl.depthMask(true);
+  }
+  gl.disable(gl.BLEND); gl.bindVertexArray(null); list = []; dotList = [];
+}
+
+// ---- Solid things and moving through them ----
+let solids = [];
+const solid = (x0, x1, y0, y1, z0, z1, o = {}) => { const s = { x0, x1, y0, y1, z0, z1, fade: 1, ...o }; solids.push(s); return s; };
+const hits = (p, s) => !s.off && p.x - p.hx < s.x1 && p.x + p.hx > s.x0 && p.z - p.hz < s.z1 && p.z + p.hz > s.z0 && p.y < s.y1 && p.y + p.h > s.y0;
+function ledge(p, s) {                             // only just missed the top? climb on
+  if (p.ground0 || p.vy > 3 || s.y1 - p.y > (p.reach || 0)) return false;
+  const y = p.y; p.y = s.y1 + .001; if (solids.some(o => !o.body && hits(p, o))) { p.y = y; return false; } p.vy = 0; return true;
+}
+function slide(p, dt) {
+  p.ground0 = p.ground;
+  const E = 1e-4; p.ground = null; p.wall = false;
+  p.x += p.vx * dt; for (const s of solids) if (!s.body && hits(p, s)) { if (ledge(p, s)) continue; p.x = p.vx > 0 ? s.x0 - p.hx - E : s.x1 + p.hx + E; p.vx = 0; }
+  p.z += p.vz * dt; for (const s of solids) if (!s.body && hits(p, s)) { if (ledge(p, s)) continue; p.wall = true; p.z = p.vz > 0 ? s.z0 - p.hz - E : s.z1 + p.hz + E; p.vz = 0; }
+  const y0 = p.y; p.y += p.vy * dt; for (const s of solids) if (hits(p, s)) {
+    if (s.body && (p.vy > 0 || y0 < s.y1 - .25)) continue;       // you can jump up through a body and land on top
+    if (p.vy <= 0) { p.y = s.y1; p.ground = s; } else p.y = s.y0 - p.h - E; p.vy = 0; }
+}
+const below = p => Math.max(-99, ...solids.filter(s => !s.off && p.x > s.x0 - .1 && p.x < s.x1 + .1 && p.z > s.z0 - .1 && p.z < s.z1 + .1 && s.y1 <= p.y + .3).map(s => s.y1));
+function fades(p) {                                // see through whatever blocks the camera
+  const a = cam.e, b = [p.x, p.y + p.h * .6, p.z];
+  for (const s of solids) {
+    let t0 = 0, t1 = .97; [[s.x0, s.x1], [s.y0, s.y1], [s.z0, s.z1]].forEach(([lo, hi], i) => { const d = b[i] - a[i] || 1e-9; let m = (lo - a[i]) / d, n = (hi - a[i]) / d; if (m > n) [m, n] = [n, m]; t0 = Math.max(t0, m); t1 = Math.min(t1, n); });
+    s.fade = mix(s.fade, t0 < t1 && s !== p.ground ? .28 : 1, .15);
+  }
+}
+
+// ---- Bits that fly about ----
+let bits = [];
+function spray(x, y, z, n, col, speed = 4, up = 4, size = .12) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = Math.random() * speed; bits.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.random() * up, vz: Math.sin(a) * s, life: 1, size: size * (.5 + Math.random()), col: Array.isArray(col[0]) ? col[i % col.length] : col }); } }
+function stepBits() { for (const b of bits) { b.x += b.vx / 60; b.y += b.vy / 60; b.z += b.vz / 60; b.vy -= 9 / 60; b.life -= .02; } bits = bits.filter(b => b.life > 0); }
+const drawBits = () => bits.forEach(b => puff(b.x, b.y, b.z, b.size * Math.min(1, b.life * 2), b.col, 1));
+
+// ---- Sound ----
+let audio = null, muted = false;
+function beep(f, len = .12, type = 'triangle', vol = .06, to = 0, wait = 0) {
+  if (muted || !audio) return; const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + wait;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + len);
+  v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(vol, t + .008); v.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+const tune = (...n) => n.forEach((f, i) => beep(f, .22, 'triangle', .07, 0, i * .09));
+
+// ---- Keys, panels and the clock ----
+const keys = new Set(), held = (...k) => k.some(x => keys.has(x));
+let state = 'title', paused = false, tapJump = 0, tapTwist = false, frozen = false;
+function panel(title, body, go, small = '') { const p = $('panel'); p.hidden = !title; if (title) p.innerHTML = `<h1>${title}</h1><p>${body}</p><b class="go">${go}</b><small>${small}</small>`; }
+let hintNow = '';
+function hint(s) { if (s === hintNow) return; hintNow = s; const h = $('hint'); h.style.opacity = s ? 1 : 0; if (s) h.textContent = s; }
+function go() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } if (paused) { paused = false; panel(); } else if (state !== 'play' && !$('panel').hidden) { restart(); } }
+function pause() { if (state !== 'play' || paused) return; paused = true; keys.clear(); panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts over'); }
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyM') muted = !muted;
+  if (e.code === 'KeyP') return paused ? go() : pause();
+  if (e.code === 'KeyR' && (state === 'play' || paused)) { paused = false; return restart(); }
+  if ((e.code === 'Space' || e.code === 'Enter') && (paused || state !== 'play')) return go();
+  keys.add(e.code); if (e.code === 'Space') tapJump = 8; if (e.code.startsWith('Shift')) tapTwist = true;
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); pause(); });
+$('panel').addEventListener('click', go);
+const steer = () => { const x = held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA'), z = held('ArrowDown', 'KeyS') - held('ArrowUp', 'KeyW'), n = Math.hypot(x, z) || 1; return [x / n, z / n]; };
+const mmss = t => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`;
+function start() { let last = performance.now(), owed = 0; const f = t => { owed = Math.min(.1, owed + (t - last) / 1000); last = t; while (owed >= 1 / 60) { owed -= 1 / 60; if (!frozen && !paused) { clock += 1 / 60; update(); } } draw(); requestAnimationFrame(f); }; requestAnimationFrame(f); }
+
+// ================= Pass It On =================
+// Knobs
+const LIVES = 12, SPEED = 6.5, GRAVITY = 28, JUMP = 11, SEA = -1.2, KEEP_CLEAR = 1.7, STEP_UP = .9;   // STEP_UP: highest a body may sit above where you jumped from
+const look = { top: hex('#2f8fe0'), low: hex('#bfe9f5'), fog: hex('#a9dcef'), light: [1.4, 1.22, .98], amb: .5, sun: norm([-.55, .85, .5]), haze: .0075, gloss: .55, grain: 0 };
+const WHITE = [1, 1, 1], INK = hex('#1c1b3a'), FIRE = hex('#ffa02e'), GOLD = hex('#ffd65a');
+const FAMILY = ['#ff5f6d', '#ff9f43', '#ffd23f', '#5fd068', '#22c3b6', '#3fa7f5', '#7a6cf0', '#c56cf0', '#ff7ac0', '#f4f1ea', '#b98a5e', '#8fa3b8'].map(hex), CSS = ['#ff5f6d', '#ff9f43', '#ffd23f', '#5fd068', '#22c3b6', '#3fa7f5', '#7a6cf0', '#c56cf0', '#ff7ac0', '#f4f1ea', '#b98a5e', '#8fa3b8'];
+
+// ---- The level ----
+const MINT = hex('#6fdba0'), SAND = hex('#f7e3b8'), LILAC = hex('#9a8cf2'), PINK = hex('#ff9fb0'), ROCK = hex('#6a62b8'), SKYB = hex('#69c3f0');
+function block(x0, x1, y0, y1, z0, z1, side, top = side, r = .22) { const s = solid(x0, x1, y0, y1, z0, z1); s.parts = [[rbox(x1 - x0, y1 - y0, z1 - z0, r), T((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), side, top]]; return s; }
+function land(x0, x1, top, z0, z1, side, cap) { const s = block(x0, x1, -5, top, z0, z1, side, cap); s.parts = [[rbox(x1 - x0 - .3, top + 4.6, z1 - z0 - .3, .25), T((x0 + x1) / 2, (top - .4 - 5) / 2, (z0 + z1) / 2), side, side], [rbox(x1 - x0, .7, z1 - z0, .24), T((x0 + x1) / 2, top - .35, (z0 + z1) / 2), cap, cap]]; return s; }
+const H1 = 2.9, H2 = 8.1;
+land(-5, 5, 0, -6, 8, SAND, MINT);
+land(-5, 5, 0, -24, -14.5, SAND, MINT);
+land(-5.5, 5.5, H1, -30, -24, LILAC, PINK);
+land(-5.5, 5.5, H1 - .7, -38.5, -30, ROCK, ROCK);
+land(-5.5, 5.5, H1, -56, -38.5, LILAC, PINK);
+block(-5.5, .2, H1, H1 + 5, -48.8, -47.8, SKYB); block(2.8, 5.5, H1, H1 + 5, -48.8, -47.8, SKYB);
+const gate = block(.2, 2.8, H1, H1 + 4.4, -48.6, -48, GOLD);
+land(-6, 6, H2, -63.5, -56, SAND, MINT);
+land(-6, 6, H2, -86, -73.5, SAND, MINT);
+const BUTTON = { x: -3.2, y: H1, z: -44 }, PIT = { z0: -38.5, z1: -30, y: H1 - .25 }, BEACON = { x: 0, y: H2, z: -80 };
+const beacon = block(-1.3, 1.3, H2, H2 + .7, -81.3, -78.7, WHITE, SKYB);
+const spots = [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -16.4 }, { x: 0, y: H1, z: -25.6 }, { x: 0, y: H1, z: -40.4 }, { x: 1.5, y: H1, z: -50.6 }, { x: 0, y: H2, z: -57.6 }, { x: 0, y: H2, z: -75 }];
+const tips = [
+  ['Arrow keys to move, space to jump. The far side looks a bit far. Go on, jump!', 'Your body floats where you fell. Use it to get across!'],
+  ['Too high to jump? Press X to stop right there and become a step.', 'Now jump on yourself.'],
+  ['Too many spikes to jump. Somebody has to go first.', 'That’s a safe place to land now.'],
+  ['The gold gate is only open while someone is on the red button.', 'Thanks for holding that. Through the gate!'],
+  ['A tall one. Jump, then press X near the top. The pale block shows where your step will go.', 'Climb up and do it again. You can jump up through a body from below.'],
+  ['One last gap. Where would a body help most?', 'Nearly there!'],
+  ['Carry the flame to the beacon!', 'Carry the flame to the beacon!']];
+
+let p = null, bodies = [], gen = 0, spot = 0, usedHere = 0, time = 0, coyote = 0, snap = true, yaw = 0, squash = 0, pop = 0, flying = null, open = 0, pressed = false, ending = 0, scold = 0, held0 = false;
+function born() { const s = spots[spot]; p = { h: .95, hx: .4, hz: .4, reach: .25, x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, ground: null, from: s.y }; coyote = 0; tapJump = 0; tapTwist = false; pop = 1; beep(440, .14, 'triangle', .06, 880); spray(p.x, p.y + .4, p.z, 14, [FAMILY[gen], WHITE], 3, 4, .1); }
+const over = q => Math.abs(q.x - BUTTON.x) < 1.05 && Math.abs(q.z - BUTTON.z) < 1.05;
+function stepY() {                                 // where X would leave a body: always low enough for the next one to reach
+  if (over(p) && p.y < H1 + 3 && p.y > H1 - .1) return H1;
+  return Math.max(Math.min(p.y, p.from + STEP_UP), Math.min(below(p), p.y));
+}
+function restart() { solids = solids.filter(s => !s.body); bodies = []; gen = 0; spot = 0; usedHere = 0; time = 0; open = 0; ending = 0; flying = null; bits = []; state = 'play'; panel(); snap = true; born(); }
+function leave(kind, y) {                          // this one stays. The flame goes on to the next.
+  const b = { x: p.x, y, z: p.z, gen, kind, t: 0, drop: p.y - y }; bodies.push(b); usedHere++;
+  if (kind !== 'lost') solid(p.x - .47, p.x + .47, y, y + 1, p.z - .47, p.z + .47, { body: b, parts: [] });
+  spray(p.x, p.y + .5, p.z, 24, [FAMILY[gen], WHITE, GOLD], 4, 5, .13);
+  kind === 'stay' ? tune(392, 330) : (beep(220, .35, 'triangle', .09, 70), beep(90, .2, 'sine', .1));
+  gen++; const s = spots[spot]; flying = { x: p.x, y: p.y + 1.2, z: p.z, t: 0, to: s }; p = null; tapTwist = false;
+  if (gen >= LIVES) { flying = null; state = 'lost'; setTimeout(() => state === 'lost' && panel('The flame went out', 'That was the last of the family. See if you can leave fewer behind at the start.', 'Press space to try again'), 900); }
+}
+function update() {
+  stepBits(); bodies.forEach(b => b.t++); squash *= .86; pop *= .88; if (scold > 0) scold--;
+  if (state === 'won') { ending++; if (ending % 14 === 0 && ending < 260) spray(Math.random() * 10 - 5, H2 + 5, BEACON.z + 1, 16, FAMILY, 5, 4, .15); return; }
+  // The button and its gate
+  const on = q => Math.abs(q.x - BUTTON.x) < 1.05 && Math.abs(q.z - BUTTON.z) < 1.05 && q.y < H1 + .25 && q.y > H1 - .5;
+  const was = pressed; pressed = bodies.some(b => b.kind !== 'lost' && on(b)) || !!(p && p.ground && on(p)); if (pressed !== was) beep(pressed ? 520 : 390, .12, 'square', .03, pressed ? 780 : 260);
+  open = clamp(open + (pressed ? .035 : -.05)); gate.off = open > .75;
+  if (state !== 'play') return;
+  time++; tapJump--;
+  if (flying) { if (++flying.t > 42) { flying = null; born(); } return; }
+  const [ix, iz] = steer(), grip = p.ground ? .3 : .15; p.vx = mix(p.vx, ix * SPEED, grip); p.vz = mix(p.vz, iz * SPEED, grip);
+  coyote = p.ground ? 7 : coyote - 1;
+  if (tapJump > 0 && coyote > 0) { p.vy = JUMP; coyote = 0; tapJump = 0; squash = -.28; beep(300, .16, 'triangle', .06, 640); }
+  if (!held('Space') && p.vy > 4) p.vy *= .86;
+  p.vy = Math.max(p.vy - GRAVITY / 60, -22);
+  const air = !p.ground, fell = p.vy; slide(p, 1 / 60); if (p.ground) p.from = p.y; if (!p.ground && !air && p.vy <= 0) p.vy = Math.max(p.vy, -.5);
+  if (p.ground && air && fell < -3) { squash = .3; beep(140, .08, 'sine', .08); spray(p.x, p.y + .05, p.z, 5, WHITE, 2.4, 1.2, .07); }
+  if (p.ground && !p.ground.body) for (let i = spot + 1; i < spots.length; i++) if (p.z < spots[i].z + 1.5 && p.y > spots[i].y - .3) { spot = i; usedHere = 0; beep(600, .14, 'triangle', .05, 900); spray(spots[i].x, spots[i].y + .2, spots[i].z, 14, [GOLD, FIRE], 2, 5, .1); }
+  if (tapTwist || held('KeyX', 'KeyE') && !held0) {
+    tapTwist = false; held0 = true; const s = spots[spot];
+    if (Math.hypot(p.x - s.x, p.z - s.z) < KEEP_CLEAR && p.y < s.y + 3) { scold = 120; beep(160, .12, 'square', .03); } else return leave('stay', stepY());
+  }
+  held0 = held('KeyX', 'KeyE');
+  if (p.z < PIT.z1 && p.z > PIT.z0 && p.y < PIT.y && p.y > 0 && Math.abs(p.x) < 5.5) return leave('spike', H1 - .6);
+  if (p.y < SEA - .25) { spray(p.x, SEA + .1, p.z, 26, [WHITE, SKYB], 4, 7, .13); return leave('float', SEA - .1); }
+  if (Math.hypot(p.x - BEACON.x, p.z - BEACON.z) < 2.3 && p.y > H2 - .2) { state = 'won'; hint(''); tune(523, 659, 784, 1047, 1319); const left = LIVES - gen; setTimeout(() => { if (state === 'won') panel('Passed on!', `The beacon is lit, thanks to ${gen} who stayed behind.<br>${left} of the family made it, in ${mmss(time)}.`, 'Press space to play again', 'Can you do it with more of them left?'); }, 2600); return; }
+  hint(scold ? 'Not here. The next one needs room to arrive.' : tips[spot][usedHere ? 1 : 0]);
+}
+
+// ---- People and scenery ----
+const BODY = rbox(.86, .9, .86, .27, 5), FOOT = rbox(.26, .2, .34, .09), EYE = ball, STICK = rbox(.08, .5, .08, .03), LID = rbox(.2, .045, .05, .02), PAD = rbox(.7, .06, .7, .03);
+function person(x, y, z, yw, col, o = {}) {
+  const { sq = 0, asleep = false, walk = 0, flame = false, size = 1, look: lx = 0 } = o, base = M(T(x, y, z), RY(yw), S(size * (1 + sq * .6), size * (1 - sq), size * (1 + sq * .6))), w = Math.sin(clock * 16) * walk;
+  put(BODY, M(base, T(0, .53 + Math.abs(w) * .05, 0)), col, { gloss: asleep ? .25 : .9 });
+  if (asleep) put(PAD, M(base, T(0, .975, 0)), WHITE, { alpha: .55, noShadow: true });
+  for (const s of [-1, 1]) {
+    if (!asleep) put(FOOT, M(base, T(s * .2, .09 + Math.max(0, w * s) * .16, w * s * .16 + .03)), col.map(c => c * .6));
+    if (asleep) put(LID, M(base, T(s * .18, .56, .43), RZ(s * -.18)), INK, { gloss: 0 });
+    else { const blink = Math.sin(clock * 1.1 + x) > .992 ? .1 : 1; put(EYE, M(base, T(s * .18, .6, .4), S(.24, .3 * blink, .13)), WHITE); put(EYE, M(base, T(s * .18 + lx * .03, .59, .455), S(.12, .17 * blink, .07)), INK, { gloss: 1.5 }); }
+  }
+  put(rbox(.13, .05, .05, .02), M(base, T(0, .4, .43)), INK, { gloss: 0 });
+  if (flame) { const a = M(base, T(.5, .75, .05), RZ(-.2)); put(STICK, a, hex('#8a5a3a')); const fx = a[12] + a[4] * .38, fy = a[13] + a[5] * .38, fz = a[14] + a[6] * .38; fire(fx, fy, fz, .34 * size); }
+}
+const DROP = cone(.49, .01, 1, 20);
+function fire(x, y, z, s) {                        // a round bottom and a pointed, wavering top
+  const f = calm ? 0 : Math.sin(clock * 17) * .1, lean = calm ? 0 : Math.sin(clock * 9) * .12;
+  [[.8, 1.3, FIRE, 1, 0], [.48, .75, hex('#fff0b0'), 1.4, .12]].forEach(([w, h, col, emit, fwd]) => { const at = T(x, y + s * (w - .8) * .4, z + s * fwd * 3); put(ball, M(at, S(s * w)), col, { emit, noShadow: true }); put(DROP, M(at, RZ(lean), T(0, s * w * .08, 0), S(s * w, s * (h + f), s * w)), col, { emit, noShadow: true }); });
+  glow(x, y + s * .2, z, s * 4, FIRE, .45);
+}
+const SPIKE = cone(.2, .015, .62, 14), TRUNK = cone(.16, .11, 1, 12), BOWL = cone(.55, 1.05, .8, 28), DISC = cone(.95, .85, .22, 32), DISC2 = cone(1.2, 1.15, .1, 32), FLAG = cone(.75, .68, .07, 30);
+const trees = [[-4.2, 0, 5, 1], [4.1, 0, 2, .8], [-4, 0, -20, .9], [4.2, 0, -16, 1.1], [4.6, H1, -27, .8], [-4.7, H1, -40.5, .9], [4.6, H1, -43, 1], [-4.5, H1, -52, 1], [-5, H2, -60, 1.1], [5, H2, -58.5, .8], [-5, H2, -82, 1], [5, H2, -81.5, 1.2], [-4.4, H2, -84, 1.2], [3.6, H2, -84.5, .9]];
+const clouds = Array.from({ length: 22 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (16 + (i * 13) % 30), y: 7 + (i * 5) % 13, z: 10 - i * 7.5, s: 2.4 + (i * 7) % 4 * .5 }));
+const isles = Array.from({ length: 14 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (14 + (i * 11) % 24), z: 4 - i * 8, r: 2.4 + (i * 5) % 4, h: 1.6 + (i * 3) % 6 }));
+const ISLE = cone(1, .8, 1, 30);
+
+function draw() {
+  const t = clock, title = state === 'title', f = flying; let q = p || { x: 0, y: spots[spot].y, z: spots[spot].z, h: 1 };
+  if (f) { const k = f.t / 42, e = k * k * (3 - 2 * k); q = { x: mix(f.x, f.to.x, e), y: mix(f.y, f.to.y + 1, e) + Math.sin(k * Math.PI) * 2.2, z: mix(f.z, f.to.z, e), h: 1 }; }
+  else if (!p && bodies.length) { const b = bodies[bodies.length - 1]; q = { x: b.x, y: b.y, z: b.z, h: 1 }; }
+  let want, aim;
+  if (title) { want = [4 + (calm ? 0 : Math.sin(t * .25) * 4), 6, 14]; aim = [0, 1.2, -6]; }
+  else if (state === 'won') { want = [Math.sin(ending * .004) * 5, H2 + 4.2, BEACON.z + 13]; aim = [0, H2 + 1.6, BEACON.z]; }
+  else { const y = Math.max(f ? q.y - 1 : q.y, SEA); want = [q.x * .75, y + 5.8, q.z + 9.6]; aim = [q.x * .8, y + 1, q.z - 3.6]; }
+  const k = snap ? 1 : .09; for (let i = 0; i < 3; i++) { cam.e[i] = mix(cam.e[i], want[i], k); cam.t[i] = mix(cam.t[i], aim[i], k); } snap = false;
+  fades(q);
+  gate.parts[0][1] = T(1.5, H1 + 2.2 - open * 4.6, -48.3);
+  for (const s of solids) for (const [m, mo, side, top] of s.parts) put(m, mo, side, { top, alpha: s.body ? 1 : s.fade });
+  put(floor, M(T(0, SEA, q.z - 60), S(220, 1, 190)), hex('#0f7fb5'), { top: hex('#1fb5c9'), mode: 2, noShadow: true });
+  for (const c of clouds) { const x = c.x + (calm ? 0 : Math.sin(t * .1 + c.z) * 2); [[0, 0, 1.1], [-1, -.2, .8], [1, -.25, .75], [.45, .35, .8], [-.5, .25, .7]].forEach(([a, b, r]) => put(ball, M(T(x + a * c.s, c.y + b * c.s, c.z), S(r * c.s * 1.5, r * c.s * 1.15, r * c.s * 1.2)), WHITE, { gloss: 0, emit: .22, noShadow: true })); }
+  for (const i of isles) { put(ISLE, M(T(i.x, SEA - .4, i.z), S(i.r, i.h, i.r)), SAND, { top: MINT }); tree(i.x - i.r * .3, SEA - .4 + i.h, i.z, 1.3); }
+  function tree(x, y, z, s) { put(TRUNK, M(T(x, y, z), S(s)), hex('#a8704a'), { gloss: .1 }); const w = calm ? 0 : Math.sin(t * 1.2 + x * 3) * .04; put(ball, M(T(x + w, y + 1.35 * s, z), S(1.35 * s, 1.25 * s, 1.35 * s)), hex('#37b98a'), { gloss: .3 }); put(ball, M(T(x + w * 1.6, y + 1.95 * s, z), S(.95 * s)), hex('#58d39c'), { gloss: .3 }); }
+  trees.forEach(a => { if (a[2] < q.z + 4) tree(...a); });
+  for (let x = -5; x <= 5; x += .72) for (let z = -38; z <= -30.4; z += .72) put(SPIKE, T(x, H1 - .72, z), hex('#ff5f7a'), { top: WHITE, gloss: .9 });
+  put(DISC2, T(BUTTON.x, H1, BUTTON.z), WHITE); put(DISC, M(T(BUTTON.x, H1 + (pressed ? -.1 : .06), BUTTON.z), S(1, 1, 1)), hex('#ff4d5e'), { emit: pressed ? .5 : 0, gloss: .9 });
+  for (let i = 0; i < 9; i++) { const u = i / 8, bx = mix(BUTTON.x + 1.2, 1.5, u), bz = mix(BUTTON.z, -47.5, u); put(ball, M(T(bx, H1 + .03, bz), S(.2, .07, .2)), pressed ? GOLD : WHITE, { emit: pressed ? 1 : 0, noShadow: true }); }
+  spots.forEach((s, i) => { if (i > spot + 1 || i === 6) return; put(FLAG, T(s.x, s.y, s.z), i === spot ? GOLD : WHITE, { emit: i === spot ? .35 : 0 }); if (i === spot) glow(s.x, s.y + .2, s.z, 1.5, GOLD, .3); });
+  const lit = state === 'won' && ending > 20; put(BOWL, T(BEACON.x, H2 + .7, BEACON.z), GOLD, { gloss: 1 }); if (lit) { fire(BEACON.x, H2 + 2, BEACON.z, Math.min(2.6, ending * .06)); } else glow(BEACON.x, H2 + 2, BEACON.z, 1.6 + Math.sin(t * 3) * .3, GOLD, .35);
+
+  for (const b of bodies) if (state !== 'won') { const bob = b.kind === 'float' && !calm ? Math.sin(t * 1.6 + b.x) * .04 : 0, col = FAMILY[b.gen].map(c => mix(c, .42, .35)); person(b.x, b.y + bob + Math.max(0, b.drop) * Math.max(0, 1 - b.t / 10) ** 2, b.z, 0, col, { asleep: true, sq: Math.max(0, .3 - b.t * .02) * Math.cos(b.t * .4) }); if (b.kind === 'stay' && b.t < 60) glow(b.x, b.y + .5, b.z, 2, FAMILY[b.gen], .6 * (1 - b.t / 60)); }
+  if (f) { fire(q.x, q.y, q.z, .5); if (f.t % 2 === 0) spray(q.x, q.y, q.z, 1, [FIRE, GOLD], .6, .6, .1); }
+  if (state === 'won') { const n = LIVES; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .97, j = calm ? 0 : Math.abs(Math.sin(ending * .09 + i * .7)) * .55; person(x, H2 + (ending > i * 5 ? j : -30), BEACON.z + 3.2 + Math.abs(i - (n - 1) / 2) * .16, 0, FAMILY[i], { sq: j < .06 ? .12 : 0 }); } }
+  else if (p) {
+    const gy = below(p); if (gy > -50) put(ring, M(T(p.x, Math.max(gy, SEA) + .04, p.z), S(.52)), p.ground ? WHITE : INK, { alpha: p.ground ? .3 : .75, noShadow: true }); else put(ring, M(T(p.x, SEA + .1, p.z), S(.52)), WHITE, { alpha: .8, noShadow: true });
+    const mv = Math.hypot(p.vx, p.vz); if (mv > 1) { const a = Math.atan2(p.vx, p.vz); yaw += Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * .25; } else if (p.ground) yaw += Math.atan2(Math.sin(-yaw), Math.cos(-yaw)) * .05;
+    if (!p.ground && spot >= 1 && p.y > SEA + .5) { const y = stepY(); put(rbox(.94, 1, .94, .2), T(p.x, y + .5, p.z), FAMILY[gen].map(c => mix(c, 1, .45)), { alpha: .6, emit: .5, noShadow: true }); }
+    person(p.x, p.y, p.z, yaw, FAMILY[gen], { sq: squash + pop * .7, walk: p.ground ? Math.min(1, mv / SPEED) : 0, flame: true });
+  }
+  if (title) { person(0, 0, 4.5, .35, FAMILY[0], { flame: true, walk: 0 }); [[-1.5, 3.2, 2], [1.6, 3.4, 5], [2.9, 2.6, 7], [-2.9, 2.4, 8]].forEach(([x, z, c]) => person(x, 0, z, -x * .1, FAMILY[c])); }
+  drawBits();
+  $('left').innerHTML = CSS.map((c, i) => `<span class="life" style="background:${i < gen ? 'rgba(255,255,255,.16)' : c}"></span>`).join(''); $('right').textContent = (muted ? 'Muted  ' : '') + mmss(time);
+  render(look, [q.x, q.y, q.z - 9]);
+}
+panel('Pass It On', 'Twelve of you, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes, R starts over.');
+start();
+</script>
+</body>
+</html>
