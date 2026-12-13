@@ -58,6 +58,7 @@
   #card .pick button:disabled { opacity: .25; cursor: default; }
   #card .go { border: 0; font: inherit; font-weight: 900; cursor: pointer; background: #ffd65a; color: #43260a; border-radius: 99px; padding: 12px 28px; font-size: 19px; }
   @media (max-width: 560px) { #card { padding: 16px 20px 18px; } #card h2 { font-size: clamp(17px, 5.4vw, 24px); margin: 0; white-space: nowrap; } #card p { font-size: clamp(13px, 4vw, 16px); } }
+  @media (max-height: 480px) { #card { bottom: 10px; width: min(680px, calc(100% - 24px)); display: flex; align-items: center; gap: 14px; padding: 8px 14px; } #card .world { display: none; } #card .pick { flex: none; width: 300px; margin: 0; } #card h2 { font-size: 20px; margin: 0; white-space: nowrap; } #card p { flex: 1; margin: 0; font-size: 14px; } #card .go { flex: none; padding: 11px 22px; font-size: 17px; } }
   #panel small { font-size: 16px; font-weight: 700; text-shadow: 0 1px 8px rgba(20,24,60,.8); }
 </style>
 </head>
