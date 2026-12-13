@@ -17,9 +17,9 @@ function run(s: State, n: number, input: Input): GameEvent[] {
 }
 
 describe('a new game', () => {
-  test('the first person stands on the first spot, with minBodies + 3 in the family', () => {
-    const s = createGame(flatLevel({ minBodies: 2 }));
-    expect(s.family).toBe(5);
+  test('the first person stands on the first spot, with two more in the family than are needed', () => {
+    const s = createGame(flatLevel({ needs: [2] }));
+    expect(s.family).toBe(4);
     expect(s.status).toBe('play');
     expect(s.player).toMatchObject({ x: 0, y: 0, z: 5, grounded: true });
   });
@@ -220,7 +220,7 @@ describe('leaving a body', () => {
   test('running out ends the level', () => {
     const s = createGame(flatLevel());
     const seen: GameEvent[] = [];
-    for (let n = 0; n < s.family && s.status === 'play'; n++) {
+    for (let n = 0; n < 9 && s.status === 'play'; n++) {
       while (!s.player) seen.push(...step(s, idle));
       moveTo(s, 0, 0, 0);
       seen.push(...step(s, press({ step: true })));
@@ -241,6 +241,18 @@ describe('progress', () => {
     const events = run(s, 60, press({ z: -1 }));
     expect(s.spot).toBe(1);
     expect(events.map(e => e.type)).toContain('checkpoint');
+  });
+
+  test('a checkpoint brings a fresh family, sized for what comes next, without touching the score', () => {
+    const s = createGame(flatLevel({ needs: [0, 3], spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -3 }] }));
+    moveTo(s, 3, 0, 0);
+    step(s, press({ step: true }));
+    run(s, 50, idle);
+    expect(s.family - s.gen).toBe(1);
+    moveTo(s, 0, 0, 0);
+    run(s, 60, press({ z: -1 }));
+    expect(s.gen).toBe(1);
+    expect(s.family - s.gen).toBe(5);
   });
 
   test('reaching the beacon wins', () => {

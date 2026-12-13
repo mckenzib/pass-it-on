@@ -21,7 +21,9 @@ export interface Wind { box: Box; push: number; on: number; off: number; after?:
 export type World = 'water' | 'ice' | 'lava';
 
 export interface Level {
-  id: number; name: string; time: 'morning' | 'afternoon' | 'sunset' | 'night'; minBodies: number; target: number;
+  id: number; name: string; time: 'morning' | 'afternoon' | 'sunset' | 'night'; 
+  /** The fewest who must stay behind to get from each spot to the next. */
+  needs: number[];
   lands: (Box & { side: string; cap: string; ice?: boolean })[]; walls: (Box & { color: string })[]; spikes: Box[];
   buttons: ({ id: string } & Vec3)[]; gates: (Box & { button: string })[];
   spots: Vec3[]; beacon: Vec3; tips: { spot: number; before: string; after: string }[]; trees: [number, number, number, number][];
@@ -35,8 +37,18 @@ export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'ch
 
 export interface Player extends Vec3 { vx: number; vy: number; vz: number; from: number; grounded: boolean }
 
+/** All that is needed to carry on from a checkpoint. */
+export interface Place { spot: number; gen: number; tick: number; kept: Body[] }
+
 export interface State {
-  level: Level; tick: number; gen: number; family: number; spot: number; usedHere: number;
+  level: Level; tick: number;
+  /** How many have stayed behind so far, in all. This is the score: fewer is better. */
+  gen: number;
+  /** When `gen` gets this far, nobody is left in this family. Every checkpoint brings a new one. */
+  family: number;
+  spot: number; usedHere: number;
+  /** The bodies as they were at the last checkpoint. */
+  kept: Body[];
   player: Player | null;
   flight: { from: Vec3; to: Vec3; t: number } | null;
   bodies: Body[];

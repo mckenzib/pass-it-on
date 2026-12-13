@@ -1,9 +1,9 @@
 import type { Level } from '../sim/types';
 import { DEEP, LILAC, MINT, PINK, SAND } from './colors';
 
-/** Float over, step up, hop down the stones, float a long way, climb to the beacon. Bodies: 1 + 1 + 2 + 2. */
+/** Float over, step up, hop down the stones, float a long way, climb to the beacon. */
 export const firstSteps: Level = {
-  id: 1, name: 'First Steps', time: 'morning', minBodies: 6, target: 3,
+  id: 1, name: 'First Steps', time: 'morning', needs: [1, 1, 2, 2],
   lands: [
     { x0: -5, x1: 5, y0: DEEP, y1: 0, z0: -6, z1: 8, side: SAND, cap: MINT },
     { x0: -5, x1: 5, y0: DEEP, y1: 0, z0: -24, z1: -14.5, side: SAND, cap: MINT },

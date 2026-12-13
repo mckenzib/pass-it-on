@@ -2,7 +2,7 @@ import { moveBalls } from './cannons';
 import { holds, moveBodies, moveFloes, moveWinds, windAt } from './ice';
 import { ferryBox, ferryUnder, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
-import type { Body, BodyKind, GameEvent, Input, Level, State, Vec3 } from './types';
+import type { Body, BodyKind, GameEvent, Input, Level, Place, State, Vec3 } from './types';
 
 const SPEED = 6.5;
 const JUMP = 11;
@@ -26,9 +26,15 @@ const SPIKE_BODY_SINK = 0.6;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+const SPARE = 2;
+/** How many set out from a spot: as many as are needed, and a couple to spare. */
+export const familySize = (level: Level, spot: number): number => (level.needs[spot] ?? 0) + SPARE;
+/** The fewest who can stay behind in the whole level. */
+export const targetFor = (level: Level): number => level.needs.reduce((a, b) => a + b, 0);
+
 export function createGame(level: Level): State {
   const s: State = {
-    level, tick: 0, gen: 0, family: level.minBodies + 3, spot: 0, usedHere: 0,
+    level, tick: 0, gen: 0, family: familySize(level, 0), spot: 0, usedHere: 0, kept: [],
     player: null, flight: null, bodies: [],
     gateOpen: Object.fromEntries(level.gates.map(g => [g.button, 0])),
     balls: [], riding: null,
@@ -40,6 +46,18 @@ export function createGame(level: Level): State {
   born(s, []);
   return s;
 }
+
+const copyOf = (b: Body): Body => ({ ...b, glide: b.glide && { ...b.glide } });
+
+/** After the last of a family: another takes up the flame at the last checkpoint. The score and clock carry on. */
+export function carryOn(lost: Place & { level: Level }): State {
+  const s = createGame(lost.level);
+  Object.assign(s, { spot: lost.spot, tick: lost.tick, gen: lost.gen, family: lost.gen + familySize(lost.level, lost.spot), kept: lost.kept, bodies: lost.kept.map(copyOf) });
+  born(s, []);
+  return s;
+}
+
+export const placeOf = (s: State): Place => ({ spot: s.spot, gen: s.gen, tick: s.tick, kept: s.kept.map(copyOf) });
 
 function born(s: State, events: GameEvent[]): void {
   const at = s.level.spots[s.spot];
@@ -195,7 +213,7 @@ export function step(s: State, input: Input): GameEvent[] {
     for (let i = s.spot + 1; i < level.spots.length; i++) {
       const at = level.spots[i];
       if (p.z < at.z + 1.5 && p.y > at.y - 0.3) {
-        s.spot = i; s.usedHere = 0;
+        s.spot = i; s.usedHere = 0; s.family = s.gen + familySize(level, i); s.kept = s.bodies.map(copyOf);
         events.push({ type: 'checkpoint', ...at });
       }
     }

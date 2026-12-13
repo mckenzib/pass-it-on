@@ -34,10 +34,10 @@ function cross(p: Pilot, x: number, edge: number, far: number, count: number, ha
 function shelter(p: Pilot, wind: number, start: number, end: number, count: number): void {
   const way = Math.sign(p.s.level.winds![wind].push), first = p.s.bodies.length, edge = -way * 4.2;
   for (let k = 0; k <= count; k++) {
-    p.go(edge, start + 1).lull(wind);
+    p.go(edge, start + 0.6).lull(wind);
     for (const b of p.s.bodies.slice(first)) p.go(b.x + way * 1.15, b.z).lull(wind);
     const last = p.s.bodies.length > first ? p.s.bodies[p.s.bodies.length - 1].z : start;
-    if (k < count) p.go(edge, last - 8, { stepAt: q => q.z < last - 3.8 }); else p.go(edge, end - 1.2);
+    if (k < count) p.go(edge, last - 8, { stepAt: q => q.z < last - 4.2 }); else p.go(edge, end - 1.2);
   }
 }
 /** Hops across thin ice without stopping. */
@@ -173,14 +173,14 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     bridge();
     const a = p.s.bodies[0];
     p.go(0, a.z + 1.2).go(0, a.z, { jumpAt: q => q.y < a.y + 0.9 }).go(0, -28.5, { jumpAt: q => q.y < 2.8 });
-    shelter(p, 1, -34, -47, 1);
+    shelter(p, 1, -32, -47, 2);
     p.go(0, -51.5).lull(2);
     p.go(0, -62, { jumpAt: from(-53), stepAt: q => !q.grounded && q.z < -57.8 });
     const b = p.s.bodies[p.s.bodies.length - 1];
     p.go(0, -51.5).lull(2).go(0, b.z, { jumpAt: from(-53) }).go(0, -64.5, { jumpAt: from(b.z) });
     p.go(1, -69.2).lull(3).stay(3.4, -80);
     p.go(0, -69.2).lull(3).go(0, -86).go(0, -93.5);
-    shelter(p, 4, -98, -114.5, 2);
+    shelter(p, 4, -96, -114.5, 3);
     climb(p, 0, -122, 2, 8.1);
     p.go(0, -135);
   },
@@ -198,7 +198,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
       for (const o of p.s.bodies.slice(first)) p.go(1.2, o.z, { jumpAt: q => q.y < o.y + 0.9 });
       if (k < 2) p.go(1.2, -43, { jumpAt: () => true, stepAt: atTop }); else p.go(1.2, -45.5, { jumpAt: q => q.y < 5.1 });
     }
-    shelter(p, 0, -51, -64, 1);
+    shelter(p, 0, -49, -64, 2);
     p.go(0, -68.5).board('lift').stay(() => p.s.player!.x, () => p.s.player!.z);
     const rider = p.s.bodies[p.s.bodies.length - 1];
     p.go(0, -68.5).board('lift').go(rider.x, rider.z, { jumpAt: q => q.y < rider.y + 0.9 }).until(() => p.out('lift') > 0.97);

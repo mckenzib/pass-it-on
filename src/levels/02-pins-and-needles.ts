@@ -5,9 +5,9 @@ import { DEEP, LILAC, MINT, PINK, ROCK, SAND } from './colors';
 const bed = (y: number, z0: number, z1: number) => ({ x0: -5, x1: 5, y0: y - 3, y1: y, z0, z1 });
 const floor = (y: number, z0: number, z1: number) => ({ x0: -5, x1: 5, y0: DEEP, y1: y - 0.7, z0, z1, side: ROCK, cap: ROCK });
 
-/** Short bed, long bed with a safe spot, spiky moat and two beams, a bed with no safe spot, then a leap and a raft. Bodies: 1 + 2 + 1 + 2 + 1. */
+/** Short bed, long bed with a safe spot, spiky moat and two beams, a bed with no safe spot, then a leap and a raft. */
 export const pinsAndNeedles: Level = {
-  id: 2, name: 'Pins and Needles', time: 'morning', minBodies: 7, target: 3,
+  id: 2, name: 'Pins and Needles', time: 'morning', needs: [1, 2, 1, 2, 1],
   lands: [
     { x0: -5, x1: 5, y0: DEEP, y1: 0, z0: -5, z1: 8, side: SAND, cap: MINT },
     floor(0, -13.5, -5),

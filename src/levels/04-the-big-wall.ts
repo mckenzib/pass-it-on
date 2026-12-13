@@ -4,9 +4,9 @@ import { DEEP, LILAC, MINT, PINK, SAND } from './colors';
 const land = (y1: number, z0: number, z1: number, flowers = false) =>
   ({ x0: -5.5, x1: 5.5, y0: DEEP, y1, z0, z1, side: flowers ? LILAC : SAND, cap: flowers ? PINK : MINT });
 
-/** A wall; cannons and a gap; a lift that stops short; a bridge under fire; the biggest wall. Bodies: 2 + 1 + 1 + 2 + 3. */
+/** A wall; cannons and a gap; a lift that stops short; a bridge under fire; the biggest wall. */
 export const theBigWall: Level = {
-  id: 4, name: 'The Big Wall', time: 'afternoon', minBodies: 9, target: 3,
+  id: 4, name: 'The Big Wall', time: 'afternoon', needs: [2, 1, 1, 2, 3],
   lands: [land(0, -8, 8), land(5.2, -27, -8, true), land(5.2, -48, -37), land(12.3, -64, -52, true), land(12.3, -91, -79), land(19.4, -112, -91, true)],
   walls: [], spikes: [], buttons: [], gates: [],
   ferries: [{ id: 'lift', box: { x0: -2, x1: 2, y0: 4.6, y1: 5.2, z0: -51.8, z1: -48.2 }, by: { x: 0, y: 4.4, z: 0 }, period: 420 }],

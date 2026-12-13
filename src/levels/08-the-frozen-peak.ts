@@ -1,11 +1,11 @@
 import type { Level } from '../sim/types';
 import { blizzard, floe, ice, snow } from './colors';
 
-/** Ice under fire; thin ice and a climb; a blizzard; a lift; a windy bridge in the sky; the peak. Bodies: 1 + 2 + 1 + 1 + 2 + 2. */
+/** Ice under fire; thin ice and a climb; a blizzard; a lift; a windy bridge in the sky; the peak. */
 export const theFrozenPeak: Level = {
-  id: 8, name: 'The Frozen Peak', world: 'ice', time: 'afternoon', minBodies: 9, target: 3,
+  id: 8, name: 'The Frozen Peak', world: 'ice', time: 'afternoon', needs: [1, 2, 2, 1, 2, 2],
   lands: [
-    snow(0, 8, -3), ice(0, -3, -20), snow(0, -28.5, -35), snow(5.2, -43.8, -51), snow(5.2, -51, -64, 5), snow(5.2, -64, -70),
+    snow(0, 8, -3), ice(0, -3, -20), snow(0, -28.5, -35), snow(5.2, -43.8, -49), snow(5.2, -49, -64, 5), snow(5.2, -64, -70),
     snow(12.3, -74, -81), ice(12.3, -81, -87), snow(12.3, -87, -90), snow(12.3, -105, -114), snow(17.5, -114, -138),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
@@ -17,7 +17,7 @@ export const theFrozenPeak: Level = {
     { x: 12, y: 18.05, z: -129, dir: -1, every: 60, speed: 10, range: 24 },
   ],
   winds: [
-    blizzard(1, 5.2, -51.5, -64),
+    blizzard(1, 5.2, -49, -65),
     { ...blizzard(-1, 12.3, -90.5, -104.5), push: -7, on: 60, off: 170 },
     { ...blizzard(1, 17.5, -118, -125), push: 12, on: 70, off: 70 },
   ],

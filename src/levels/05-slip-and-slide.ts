@@ -1,9 +1,9 @@
 import type { Level } from '../sim/types';
 import { DEEP, FROZEN, ice, snow } from './colors';
 
-/** Slide and float; curl onto a button; step up off the ice; leap off a runway; icy beams; a climb. Bodies: 1 + 1 + 1 + 1 + 1 + 2. */
+/** Slide and float; curl onto a button; step up off the ice; leap off a runway; icy beams; a climb. */
 export const slipAndSlide: Level = {
-  id: 5, name: 'Slip and Slide', world: 'ice', time: 'morning', minBodies: 7, target: 3,
+  id: 5, name: 'Slip and Slide', world: 'ice', time: 'morning', needs: [1, 1, 1, 1, 1, 2],
   lands: [
     snow(0, 8, -3), ice(0, -3, -15),
     snow(0, -23.5, -30), ice(0, -30, -46), snow(0, -46, -59), ice(0, -59, -67),

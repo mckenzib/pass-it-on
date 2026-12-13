@@ -9,9 +9,9 @@ const wall = (z0: number, y1: number, gap: number) => [
 const gate = (button: string, z0: number, y1: number, gap: number) => ({ button, x0: gap - 1.3, x1: gap + 1.3, y0: 0, y1, z0: z0 + 0.2, z1: z0 + 0.8 });
 
 /** One gate; two gates with one button on a ledge; a raft to a button on an island; a button up a pillar;
- *  then a raft with somebody on it for a step. Bodies: 1 + 3 + 1 + 3 + 1. */
+ *  then a raft with somebody on it for a step. */
 export const holdTheDoor: Level = {
-  id: 3, name: 'Hold the Door', time: 'afternoon', minBodies: 9, target: 3,
+  id: 3, name: 'Hold the Door', time: 'afternoon', needs: [1, 3, 1, 3, 1],
   lands: [
     { x0: -5.5, x1: 5.5, y0: DEEP, y1: 0, z0: -9, z1: 8, side: SAND, cap: MINT },
     { x0: -5.5, x1: 5.5, y0: DEEP, y1: 0, z0: -32, z1: -9, side: LILAC, cap: PINK },

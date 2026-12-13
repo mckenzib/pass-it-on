@@ -2,6 +2,7 @@ import { onPage } from '../render/engine';
 import { drawMap, islandAt } from '../render/world';
 import { isOpen, type Progress } from '../progress';
 import { onTouch } from './pads';
+import { targetFor } from '../sim/game';
 import type { Level, World } from '../sim/types';
 
 const WORLDS: Record<World, string> = { water: 'Water world', ice: 'Ice world', lava: 'Lava world' };
@@ -11,7 +12,7 @@ export class LevelMap {
   chosen = 0;
   private root = document.getElementById('map')!;
   private labels: HTMLButtonElement[] = [];
-  private progress: Progress = { best: {}, muted: false };
+  private progress: Progress = { best: {}, muted: false, resume: null };
   constructor(private levels: Level[], private onPlay: () => void) {}
 
   get canPlay(): boolean { return isOpen(this.progress, this.levels[this.chosen].id); }
@@ -34,7 +35,7 @@ export class LevelMap {
   refresh(): void { if (!this.root.hidden) this.fill(); }
 
   private fill(): void {
-    const { levels, progress, chosen } = this, level = levels[chosen], best = progress.best[level.id];
+    const { levels, progress, chosen } = this, level = levels[chosen], best = progress.best[level.id], from = progress.resume?.level === level.id ? progress.resume.spot : 0;
     this.labels = levels.map((l, i) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -47,7 +48,7 @@ export class LevelMap {
     const card = document.createElement('div');
     card.id = 'card';
     card.setAttribute('role', 'status');
-    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}</p><h2>${level.name}</h2><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} left`} · Target: ${level.target} left`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${onTouch() ? 'Play' : 'Press space to play'}</button>` : ''}`;
+    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}</p><h2>${level.name}</h2><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} stayed behind`} · Target: ${targetFor(level)}${from ? `<br>You got to checkpoint ${from} of ${level.spots.length - 1}` : ''}`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${from ? (onTouch() ? 'Carry on' : 'Press space to carry on') : onTouch() ? 'Play' : 'Press space to play'}</button>` : ''}`;
     card.querySelector('.go')?.addEventListener('click', this.onPlay);
     this.root.replaceChildren(...this.labels, card);
   }

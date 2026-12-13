@@ -1,6 +1,7 @@
 import { isMuted } from '../audio';
 import { FAMILY_CSS } from '../render/people';
 import { forTouch, onTouch } from './pads';
+import { familySize } from '../sim/game';
 import type { State } from '../sim/types';
 
 const el = (id: string): HTMLElement => document.getElementById(id)!;
@@ -21,10 +22,10 @@ function panel(title: string, body: string, go = '', small = '', more: Do[] = []
 let hintText = '', hudText = '';
 
 export const screens = {
-  title: () => panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes.'),
-  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the level over. Escape goes to the map.', ['restart', 'map', 'mute']),
-  won: (left: number, target: number, ticks: number, last: boolean) => panel('Passed on!',
-    `${left} of the family made it, in ${clockText(ticks)}.<br>${left > target ? 'That’s better than the target!' : left === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
+  title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes.'),
+  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the whole level over. Escape goes to the map.', ['restart', 'map', 'mute']),
+  won: (behind: number, target: number, ticks: number, last: boolean) => panel('Passed on!',
+    `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind < target ? 'That’s better than the target!' : behind === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
     last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.', last ? ['restart'] : ['restart', 'map']),
   broken: (why: string) => panel('Sorry', why),
   hide: () => { el('panel').hidden = true; },
@@ -37,7 +38,8 @@ export const screens = {
     el('right').hidden = !s && !isMuted();
     el('right').textContent = [isMuted() ? 'Muted' : '', s ? clockText(s.tick) : ''].filter(Boolean).join('  ');
     if (!s) return;
-    el('left').innerHTML = FAMILY_CSS.slice(0, s.family).map((c, i) => `<span class="life" style="background:${i < s.gen ? 'rgba(255,255,255,.16)' : c}"></span>`).join('');
+    const size = familySize(s.level, s.spot), first = s.family - size;
+    el('left').innerHTML = Array.from({ length: size }, (_, i) => `<span class="life" style="background:${first + i < s.gen ? 'rgba(255,255,255,.16)' : FAMILY_CSS[(first + i) % FAMILY_CSS.length]}"></span>`).join('');
     el('left').setAttribute('aria-label', `${s.family - s.gen} of the family left`);
   },
   hint: (words: string) => {

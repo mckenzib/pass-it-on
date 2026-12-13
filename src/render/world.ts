@@ -8,6 +8,9 @@ import type { Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
 import { BALL, camera, chain, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, turnY, turnZ, type Look, type Mat, type Mesh, type V3 } from './engine';
 import { calm, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
 
+/** Twelve colours, round and round. */
+const colourOf = (gen: number): V3 => FAMILY[gen % FAMILY.length];
+const PARTY = 10;
 const SEA = -1.2, SPEED = 6.5;
 const MORNING: Look = { top: hex('#2f8fe0'), low: hex('#bfe9f5'), fog: hex('#a9dcef'), light: [1.4, 1.22, 0.98], ambient: 0.5, sun: norm([-0.55, 0.85, 0.5]), haze: 0.0075, gloss: 0.55 };
 const COLD: Look = { top: hex('#5b93d6'), low: hex('#e6f1fb'), fog: hex('#d3e5f4'), light: [1.18, 1.14, 1.12], ambient: 0.62, sun: norm([-0.55, 0.8, 0.5]), haze: 0.0095, gloss: 0.55 };
@@ -94,14 +97,14 @@ export function tickView(s: State, events: GameEvent[]): void {
   squash *= 0.86; pop *= 0.88;
   for (const b of bits) { b.x += b.vx / 60; b.y += b.vy / 60; b.z += b.vz / 60; b.vy -= 0.15; b.life -= 0.02; }
   bits = bits.filter(b => b.life > 0);
-  const left = FAMILY[Math.max(0, s.gen - 1)];
+  const left = colourOf(Math.max(0, s.gen - 1));
   for (const e of events) switch (e.type) {
     case 'fire': spray({ ...e, x: e.x - Math.sign(e.x) * 1.2 }, 5, [WHITE], 1.5, 1.5, 0.16); break;
     case 'crack': spray({ ...e, y: e.y + 0.05 }, 6, [WHITE, ICE], 2.5, 1.5, 0.07); break;
     case 'break': spray({ ...e, y: e.y - 0.1 }, 22, [WHITE, ICE], 3.5, 3, 0.15); break;
     case 'jump': squash = -0.28; break;
     case 'land': squash = 0.3; spray({ ...e, y: e.y + 0.05 }, 5, [WHITE], 2.4, 1.2, 0.07); break;
-    case 'born': pop = 1; spray({ ...e, y: e.y + 0.4 }, 14, [FAMILY[s.gen], WHITE], 3, 4, 0.1); break;
+    case 'born': pop = 1; spray({ ...e, y: e.y + 0.4 }, 14, [colourOf(s.gen), WHITE], 3, 4, 0.1); break;
     case 'checkpoint': spray({ ...e, y: e.y + 0.2 }, 14, [GOLD, FIRE], 2, 5, 0.1); break;
     case 'stay': spray({ ...e, y: e.y + 0.5 }, 24, [left, WHITE, GOLD], 4, 5, 0.13); break;
     case 'lost': spray({ ...e, y: e.y + 1 }, 26, e.y < 0 ? [WHITE, BLUE] : [left, WHITE, GOLD], 4, 7, 0.13); break;
@@ -250,13 +253,13 @@ function bodies(s: State, clock: number): void {
   for (const b of s.bodies) {
     const bob = b.kind === 'float' && !calm ? Math.sin(clock * 1.6 + b.x) * 0.04 : 0;
     const settling = Math.max(0, b.dropFrom) * Math.max(0, 1 - b.age / 10) ** 2;
-    person(clock, b.x, b.y + bob + settling, b.z, 0, tint(FAMILY[b.gen], c => mix(c, 0.42, 0.35)), { asleep: true, squash: Math.max(0, 0.3 - b.age * 0.02) * Math.cos(b.age * 0.4) });
-    if (b.kind === 'stay' && b.age < 60) glow(b.x, b.y + 0.5, b.z, 2, FAMILY[b.gen], 0.6 * (1 - b.age / 60));
+    person(clock, b.x, b.y + bob + settling, b.z, 0, tint(colourOf(b.gen), c => mix(c, 0.42, 0.35)), { asleep: true, squash: Math.max(0, 0.3 - b.age * 0.02) * Math.cos(b.age * 0.4) });
+    if (b.kind === 'stay' && b.age < 60) glow(b.x, b.y + 0.5, b.z, 2, colourOf(b.gen), 0.6 * (1 - b.age / 60));
   }
 }
 
 function player(s: State, clock: number): void {
-  const p = s.player!, floor = below(p, solidsOf(s)), moving = Math.hypot(p.vx, p.vz), col = FAMILY[s.gen];
+  const p = s.player!, floor = below(p, solidsOf(s)), moving = Math.hypot(p.vx, p.vz), col = colourOf(s.gen);
   if (floor > -50) put(RING, chain(move(p.x, Math.max(floor, SEA) + 0.04, p.z), scale(0.52)), p.grounded ? WHITE : INK, { alpha: p.grounded ? 0.3 : 0.75, noShadow: true });
   else put(RING, chain(move(p.x, SEA + 0.1, p.z), scale(0.52)), WHITE, { alpha: 0.8, noShadow: true });
   const want = moving > 1 ? Math.atan2(p.vx, p.vz) : 0, speed = moving > 1 ? 0.25 : p.grounded ? 0.05 : 0;
@@ -266,11 +269,11 @@ function player(s: State, clock: number): void {
 }
 
 function party(s: State, clock: number): void {
-  const b = s.level.beacon, n = s.family;
+  const b = s.level.beacon, n = PARTY;
   for (let i = 0; i < n; i++) {
     if (wonTicks <= i * 5) continue;
     const off = i - (n - 1) / 2, hop = calm ? 0 : Math.abs(Math.sin(wonTicks * 0.09 + i * 0.7)) * 0.55;
-    person(clock, b.x + off * 0.97, b.y + hop, b.z + 3.2 + Math.abs(off) * 0.16, 0, FAMILY[i], { squash: hop < 0.06 ? 0.12 : 0 });
+    person(clock, b.x + off * 0.97, b.y + hop, b.z + 3.2 + Math.abs(off) * 0.16, 0, colourOf(s.gen + i), { squash: hop < 0.06 ? 0.12 : 0 });
   }
 }
 
@@ -296,7 +299,7 @@ const stepBack = (by: number) => (innerWidth < innerHeight * 0.7 ? by : 1);
 
 export function drawGame(s: State, clock: number): void {
   const q = focus(s), b = s.level.beacon;
-  if (s.status === 'won') aim([b.x + (calm ? 0 : Math.sin(wonTicks * 0.004) * 5), b.y + 4.2, b.z + 8 + s.family * 0.75], [b.x, b.y + 1.6, b.z]);
+  if (s.status === 'won') aim([b.x + (calm ? 0 : Math.sin(wonTicks * 0.004) * 5), b.y + 4.2, b.z + 8 + PARTY * 0.75], [b.x, b.y + 1.6, b.z]);
   else { const y = Math.max(s.flight ? q.y - 1 : q.y, SEA); const back = stepBack(1.28); aim([q.x * 0.75, y + 5.8 * back, q.z + 9.6 * back], [q.x * 0.8, y + 1, q.z - 3.6]); }
   scenery(s, clock, q);
   if (s.status === 'won') party(s, clock); else bodies(s, clock);

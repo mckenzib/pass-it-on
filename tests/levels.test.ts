@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { LEVELS } from '../src/levels';
-import type { State } from '../src/sim/types';
+import { targetFor } from '../src/sim/game';
 import { Pilot } from './pilot';
 import { SOLUTIONS } from './solutions';
 
-const left = (s: State) => s.family - s.gen;
 
 describe('every level', () => {
   test('they are numbered in order, four to a world', () => {
@@ -13,10 +12,12 @@ describe('every level', () => {
   });
 
   test.each(LEVELS)('$name can be finished', l => {
-    const p = new Pilot(l);
+    const p = new Pilot(l), tick = p.tick.bind(p), used = l.spots.map(() => 0);
+    p.tick = input => { const { spot, gen } = p.s, out = tick(input); used[spot] += p.s.gen - gen; return out; };
     SOLUTIONS[l.id](p);
     expect(p.s.status).toBe('won');
-    expect(left(p.s)).toBeGreaterThanOrEqual(l.target);
+    expect(used).toEqual(l.needs);
+    expect(p.s.gen).toBe(targetFor(l));
   });
 
   test.each(LEVELS)('$name is well formed', l => {
@@ -31,11 +32,7 @@ describe('every level', () => {
     for (const b of l.buttons) expect(l.gates.some(g => g.button === b.id)).toBe(true);
     for (const t of l.tips) expect(t.spot).toBeLessThan(l.spots.length);
     expect(l.tips.length).toBe(l.spots.length);
-    const family = l.minBodies + 3;
-    expect(family).toBeGreaterThanOrEqual(9);
-    expect(family).toBeLessThanOrEqual(12);          // there are twelve colours
-    expect(l.target).toBeGreaterThan(0);
-    expect(l.target).toBeLessThanOrEqual(family - l.minBodies);
+    expect(l.needs.length).toBe(l.spots.length);
   });
 });
 
@@ -49,6 +46,7 @@ describe('the big wall', () => {
   // Ben got stuck here in the first version. Badly placed and badly timed steps must still get you up.
   test.each(Array.from({ length: 50 }, (_, i) => i + 1))('sloppy climb %i gets up', seed => {
     const p = new Pilot(LEVELS[3]), { s } = p, rnd = random(seed), vary = (n: number) => (rnd() * 2 - 1) * n;
+    s.family = 12;                                    // sloppy players may need more than one family
     const wall = 5.2, face = -8, reach = 2.2;
     const toward = (d: number) => (Math.abs(d) < 0.12 ? 0 : d > 0 ? 1 : -1);
     // Each person in turn: climb the highest step in reach; with none left, jump and stop somewhere near the last one.

@@ -1,9 +1,9 @@
 import type { Level } from '../sim/types';
 import { DEEP, floe, FROZEN, snow } from './colors';
 
-/** Hop the floes; a ledge out of thin air; one floe in a wide sea; a long run to the spikes; a climb; a leap. Bodies: 1 + 1 + 2 + 1 + 2 + 1. */
+/** Hop the floes; a ledge out of thin air; one floe in a wide sea; a long run to the spikes; a climb; a leap. */
 export const thinIce: Level = {
-  id: 6, name: 'Thin Ice', world: 'ice', time: 'morning', minBodies: 8, target: 3,
+  id: 6, name: 'Thin Ice', world: 'ice', time: 'morning', needs: [1, 1, 2, 1, 2, 1],
   lands: [
     snow(0, 8, -4), snow(0, -24.5, -31), snow(2.9, -39.5, -46.5), snow(0, -69.5, -76.5), snow(0, -101, -104),
     { x0: -5.5, x1: 5.5, y0: DEEP, y1: -0.7, z0: -112.5, z1: -104, side: FROZEN, cap: FROZEN },

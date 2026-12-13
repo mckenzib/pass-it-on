@@ -1,22 +1,43 @@
-export interface Progress { best: Record<number, number>; muted: boolean }
+import type { Body, Place } from './sim/types';
 
-const KEY = 'pass-it-on-v1';
+/** A level left part way, at its last checkpoint. */
+export interface Resume extends Place { level: number }
+/** `best` is the fewest who stayed behind in each finished level. */
+export interface Progress { best: Record<number, number>; muted: boolean; resume: Resume | null }
+
+const KEY = 'pass-it-on-v2';
+const OLD_KEY = 'pass-it-on-v1';           // held how many were left of one family, three more than the level needs
 
 /** The browser's storage, or null where it is blocked (private windows, some frames). */
 export function browserStore(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-export function loadProgress(store: Storage | null): Progress {
-  const p: Progress = { best: {}, muted: false };
+const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+function bodyFrom(v: unknown): Body | null {
+  const b = v as Partial<Body> | null;
+  if (!b || ![b.x, b.y, b.z].every(Number.isFinite) || !count(b.gen) || !['float', 'spike', 'stay', 'shot'].includes(b.kind!)) return null;
+  return { x: b.x!, y: b.y!, z: b.z!, gen: b.gen, kind: b.kind!, age: Number(b.age) || 0, dropFrom: Number(b.dropFrom) || 0, on: typeof b.on === 'string' ? b.on : null, glide: null, fall: null };
+}
+function resumeFrom(v: unknown): Resume | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { level, spot, gen, tick, kept } = v as Partial<Resume>;
+  if (!count(level) || !count(spot) || !count(gen) || !count(tick) || !Array.isArray(kept)) return null;
+  const bodies = kept.map(bodyFrom);
+  return bodies.includes(null) ? null : { level, spot, gen, tick, kept: bodies as Body[] };
+}
+
+export function loadProgress(store: Storage | null, targets: Record<number, number> = {}): Progress {
+  const p: Progress = { best: {}, muted: false, resume: null };
   try {
-    const saved: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
+    const now = store?.getItem(KEY), saved: unknown = JSON.parse(now ?? store?.getItem(OLD_KEY) ?? 'null');
     if (typeof saved !== 'object' || saved === null) return p;
     const { best, muted } = saved as { best?: unknown; muted?: unknown };
+    p.resume = resumeFrom((saved as { resume?: unknown }).resume);
     p.muted = muted === true;
     if (typeof best === 'object' && best !== null && !Array.isArray(best)) {
-      for (const [level, left] of Object.entries(best)) {
-        if (/^[1-9]\d?$/.test(level) && Number.isInteger(left) && (left as number) >= 0) p.best[Number(level)] = left as number;
+      for (const [level, score] of Object.entries(best)) {
+        if (/^[1-9]\d?$/.test(level) && Number.isInteger(score) && (score as number) >= 0) p.best[Number(level)] = now ? score as number : (targets[Number(level)] ?? 0) + 3 - (score as number);
       }
     }
   } catch { /* blocked or damaged: start fresh */ }
@@ -28,9 +49,10 @@ function save(p: Progress, store: Storage | null): Progress {
   return p;
 }
 
-/** Keeps the higher score. */
-export function saveResult(p: Progress, level: number, left: number, store: Storage | null): Progress {
-  return save({ ...p, best: { ...p.best, [level]: Math.max(left, p.best[level] ?? 0) } }, store);
+/** Keeps the lower score. */
+export function saveResult(p: Progress, level: number, behind: number, store: Storage | null): Progress {
+  return save({ ...p, best: { ...p.best, [level]: Math.min(behind, p.best[level] ?? Infinity) } }, store);
 }
+export const saveResume = (p: Progress, resume: Resume | null, store: Storage | null): Progress => save({ ...p, resume }, store);
 export const saveMuted = (p: Progress, muted: boolean, store: Storage | null): Progress => save({ ...p, muted }, store);
 export const isOpen = (p: Progress, level: number): boolean => level === 1 || p.best[level - 1] !== undefined;

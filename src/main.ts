@@ -1,22 +1,24 @@
 import { isMuted, play, setMuted, wakeAudio } from './audio';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { browserStore, loadProgress, saveMuted, saveResult } from './progress';
+import { browserStore, loadProgress, saveMuted, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
-import { createGame, step } from './sim/game';
+import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
 import { LevelMap } from './ui/map';
 import { Pads } from './ui/pads';
 import { screens, type Do } from './ui/screens';
 
 const TICK = 1 / 60, MAX_CATCH_UP = 0.1;
-const RETRY_TICKS = 26;            // losing starts the level over within half a second
+const RETRY_TICKS = 26;            // after the last of a family, the next sets out within half a second
 const PARTY_TICKS = 156;           // time to enjoy the beacon before the result
 type Mode = 'title' | 'map' | 'play' | 'paused' | 'result';
 
 const store = browserStore(), keyboard = new Keyboard();
-let progress = loadProgress(store);
+let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, targetFor(l)])));
+// A place from an older layout of a level may no longer exist.
+if (progress.resume && !(LEVELS.find(l => l.id === progress.resume!.level)?.spots[progress.resume.spot])) progress = { ...progress, resume: null };
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
 let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
@@ -33,13 +35,20 @@ function enter(next: Mode): void {
   if (next !== 'map') map.hide();
   screens.hide();
 }
-function start(level: number): void {
+/** Plays a level: from the checkpoint last reached, or from the top if `fresh` or there is none. */
+function start(level: number, fresh = false): void {
   current = level;
-  game = createGame(LEVELS[level]);
+  const place = progress.resume;
+  if (place?.level !== LEVELS[level].id) game = createGame(LEVELS[level]);
+  else if (fresh) { game = createGame(LEVELS[level]); progress = saveResume(progress, null, store); }
+  else game = carryOn({ ...place, level: LEVELS[level] });
   note = { text: '', ticks: 0 }; waiting = 0;
   resetView();
   enter('play');
 }
+/** The level left part way, or -1. */
+const waitingLevel = (): number => LEVELS.findIndex(l => l.id === progress.resume?.level);
+
 function openMap(chosen?: number): void {
   resetView();
   enter('map');
@@ -52,7 +61,7 @@ function pause(): void {
 }
 function confirm(): void {
   wakeAudio();
-  if (mode === 'title') openMap();
+  if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
   else if (mode === 'result') { if (current + 1 < LEVELS.length) start(current + 1); else openMap(current); }
@@ -79,18 +88,23 @@ function tick(): void {
   for (const e of events) {
     if ((e.type !== 'fire' && e.type !== 'gust') || near(e.z)) play(e);
     if (e.type === 'refused') note = { text: 'Not here. The next one needs room to arrive.', ticks: 120 };
+    if (e.type === 'checkpoint') note = { text: 'Checkpoint! Here’s a fresh family.', ticks: 90 };
     if (e.type === 'out') waiting = RETRY_TICKS;
-    if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.family - game.gen, store); }
+    if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) progress = saveResume(progress, { level: game.level.id, ...placeOf(game) }, store);
+    if (e.type === 'won') progress = saveResume(progress, null, store);
+    if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.gen, store); }
   }
   tickView(game, events);
   if (waiting === 0 || --waiting > 0) return;
   if (game.status === 'won') {
     enter('result');
-    const left = game.family - game.gen, { target } = game.level, ticks = game.tick, last = current === LEVELS.length - 1;
-    (showAgain = () => screens.won(left, target, ticks, last))();
+    const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1;
+    (showAgain = () => screens.won(behind, target, ticks, last))();
   } else {
-    start(current);
-    note = { text: 'The flame went out, so it’s back to the start. You’ve got this!', ticks: 210 };
+    game = carryOn(game);
+    resetView();
+    enter('play');
+    note = { text: 'That was everyone, so a new family sets out from here. You’ve got this!', ticks: 180 };
   }
 }
 
@@ -114,8 +128,8 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   screens.broken('This game needs WebGL 2, and this browser does not have it turned on.');
 } else {
   const mute = () => { setMuted(!isMuted()); progress = saveMuted(progress, isMuted(), store); };
-  const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current); };
-  const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); };
+  const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
+  const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title') openMap(); };
   keyboard.attach(window, {
     pause, confirm, mute, restart, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
@@ -130,7 +144,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  (showAgain = screens.title)();
+  (showAgain = () => screens.title(LEVELS[waitingLevel()]?.name))();
   requestAnimationFrame(frame);
 }
 
