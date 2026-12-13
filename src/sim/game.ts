@@ -1,0 +1,192 @@
+import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, slide, type Solid } from './physics';
+import type { Body, BodyKind, GameEvent, Input, Level, State, Vec3 } from './types';
+
+const SPEED = 6.5;
+const JUMP = 11;
+const SEA = -1.2;
+const FLOAT_Y = -1.3;           // where a drowned body floats
+const KEEP_CLEAR = 1.7;         // no step this close to where the next person appears
+const STEP_UP = 0.9;            // the highest a body may sit above where you took off
+const FLIGHT_TICKS = 42;
+const COYOTE_TICKS = 7;
+const JUMP_BUFFER = 8;
+const BUTTON_REACH = 1.05;
+const GATE_OPEN = 0.035;
+const GATE_CLOSE = 0.05;
+const GATE_PASSABLE = 0.75;     // a gate stops blocking above this
+const BEACON_REACH = 2.3;
+const SPIKE_DEPTH = 0.25;       // fall this far below the top of the spikes to be caught
+const SPIKE_BODY_SINK = 0.6;
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+export function createGame(level: Level): State {
+  const s: State = {
+    level, tick: 0, gen: 0, family: level.minBodies + 3, spot: 0, usedHere: 0,
+    player: null, flight: null, bodies: [],
+    gateOpen: Object.fromEntries(level.gates.map(g => [g.button, 0])),
+    status: 'play',
+    coyote: 0, jumpBuf: 0, jumpHeld: false, stepHeld: false, onBody: false,
+    pressed: Object.fromEntries(level.buttons.map(b => [b.id, false])),
+  };
+  born(s, []);
+  return s;
+}
+
+function born(s: State, events: GameEvent[]): void {
+  const at = s.level.spots[s.spot];
+  s.player = { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, from: at.y, grounded: true };
+  s.coyote = 0;
+  s.jumpBuf = 0;
+  s.onBody = false;
+  events.push({ type: 'born', ...at });
+}
+
+function solidsOf(s: State): Solid[] {
+  const out: Solid[] = [...s.level.lands, ...s.level.walls];
+  for (const g of s.level.gates) if (s.gateOpen[g.button] <= GATE_PASSABLE) out.push(g);
+  for (const b of s.bodies) out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true });
+  return out;
+}
+
+const overButton = (q: Vec3, b: Vec3) => Math.abs(q.x - b.x) < BUTTON_REACH && Math.abs(q.z - b.z) < BUTTON_REACH;
+const onButton = (q: Vec3, b: Vec3) => overButton(q, b) && q.y < b.y + 0.25 && q.y > b.y - 0.5;
+
+function buttonUnder(s: State): ({ id: string } & Vec3) | undefined {
+  const p = s.player!;
+  return s.level.buttons.find(b => overButton(p, b) && p.y < b.y + 3 && p.y > b.y - 0.1);
+}
+
+/** Where X would leave a body: always low enough for the next one to reach. */
+export function stepHeight(s: State): number {
+  const p = s.player;
+  if (!p) return s.level.spots[s.spot].y;
+  const b = buttonUnder(s);
+  if (b) return b.y;
+  return Math.max(Math.min(p.y, p.from + STEP_UP), Math.min(below(p, solidsOf(s)), p.y));
+}
+
+function leave(s: State, kind: BodyKind, y: number, on: string | null, events: GameEvent[]): void {
+  const p = s.player!;
+  const body: Body = { x: p.x, y, z: p.z, gen: s.gen, kind, age: 0, dropFrom: p.y - y, on };
+  s.bodies.push(body);
+  s.usedHere++;
+  events.push({ type: kind === 'stay' ? 'stay' : 'lost', x: p.x, y, z: p.z });
+  s.gen++;
+  s.player = null;
+  if (s.gen >= s.family) {
+    s.flight = null;
+    s.status = 'lost';
+    events.push({ type: 'out', x: p.x, y, z: p.z });
+  } else {
+    const to = s.level.spots[s.spot];
+    s.flight = { from: { x: p.x, y: p.y + 1.2, z: p.z }, to: { x: to.x, y: to.y, z: to.z }, t: 0 };
+  }
+}
+
+function updateButtons(s: State, events: GameEvent[]): void {
+  const p = s.player;
+  for (const b of s.level.buttons) {
+    const now = s.bodies.some(o => onButton(o, b)) || (p !== null && p.grounded && onButton(p, b));
+    if (now !== s.pressed[b.id]) { s.pressed[b.id] = now; events.push({ type: 'button', x: b.x, y: b.y, z: b.z }); }
+  }
+  for (const g of s.level.gates) {
+    const before = s.gateOpen[g.button];
+    // Several gates may share a button; move each button's value once.
+    if (g !== s.level.gates.find(o => o.button === g.button)) continue;
+    const after = clamp01(before + (s.pressed[g.button] ? GATE_OPEN : -GATE_CLOSE));
+    s.gateOpen[g.button] = after;
+    if ((before <= GATE_PASSABLE) !== (after <= GATE_PASSABLE)) {
+      events.push({ type: 'gate', x: (g.x0 + g.x1) / 2, y: g.y0, z: (g.z0 + g.z1) / 2 });
+    }
+  }
+}
+
+/** Advances exactly one tick (1/60 s). */
+export function step(s: State, input: Input): GameEvent[] {
+  const events: GameEvent[] = [];
+  const jumpEdge = input.jump && !s.jumpHeld;
+  s.jumpHeld = input.jump;
+  // Tracked through the flight too: holding X across it does not leave another body,
+  // but letting go during it means the next press counts.
+  const stepEdge = input.step && !s.stepHeld;
+  s.stepHeld = input.step;
+  if (jumpEdge) s.jumpBuf = JUMP_BUFFER;
+  for (const b of s.bodies) b.age++;
+  updateButtons(s, events);
+  if (s.status !== 'play') return events;
+  s.tick++;
+
+  if (s.flight) {
+    if (++s.flight.t > FLIGHT_TICKS) { s.flight = null; born(s, events); }
+    return events;
+  }
+  const p = s.player!;
+  const level = s.level;
+
+  // Steer
+  const n = Math.hypot(input.x, input.z) || 1;
+  const grip = p.grounded ? 0.3 : 0.15;
+  p.vx = mix(p.vx, (input.x / n) * SPEED, grip);
+  p.vz = mix(p.vz, (input.z / n) * SPEED, grip);
+
+  // Jump, with coyote time and a buffered press
+  s.coyote = p.grounded ? COYOTE_TICKS : s.coyote - 1;
+  if (s.jumpBuf > 0 && s.coyote > 0) {
+    p.vy = JUMP; s.coyote = 0; s.jumpBuf = 0;
+    events.push({ type: 'jump', x: p.x, y: p.y, z: p.z });
+  }
+  if (s.jumpBuf > 0) s.jumpBuf--;
+  if (!input.jump && p.vy > 4) p.vy *= 0.86;
+  p.vy = Math.max(p.vy - GRAVITY / 60, -MAX_FALL);
+
+  // Move
+  const wasAir = !p.grounded, fell = p.vy;
+  const ground = slide(p, solidsOf(s), 1 / 60);
+  s.onBody = ground?.body === true;
+  if (p.grounded) p.from = p.y;
+  if (!p.grounded && !wasAir && p.vy <= 0) p.vy = Math.max(p.vy, -0.5);
+  if (p.grounded && wasAir && fell < -3) events.push({ type: 'land', x: p.x, y: p.y, z: p.z });
+
+  // Checkpoints: standing on real ground at or past a later spot
+  if (p.grounded && !s.onBody) {
+    for (let i = s.spot + 1; i < level.spots.length; i++) {
+      const at = level.spots[i];
+      if (p.z < at.z + 1.5 && p.y > at.y - 0.3) {
+        s.spot = i; s.usedHere = 0;
+        events.push({ type: 'checkpoint', ...at });
+      }
+    }
+  }
+
+  // Step: one body per press
+  if (stepEdge) {
+    const at = level.spots[s.spot];
+    if (Math.hypot(p.x - at.x, p.z - at.z) < KEEP_CLEAR && p.y < at.y + 3) {
+      events.push({ type: 'refused', x: p.x, y: p.y, z: p.z });
+    } else {
+      const b = buttonUnder(s);
+      leave(s, 'stay', stepHeight(s), b ? b.id : null, events);
+      return events;
+    }
+  }
+
+  for (const sp of level.spikes) {
+    if (p.x > sp.x0 && p.x < sp.x1 && p.z > sp.z0 && p.z < sp.z1 && p.y < sp.y1 - SPIKE_DEPTH && p.y > sp.y0) {
+      leave(s, 'spike', sp.y1 - SPIKE_BODY_SINK, null, events);
+      return events;
+    }
+  }
+  if (p.y < SEA - 0.25) {
+    leave(s, 'float', FLOAT_Y, null, events);
+    return events;
+  }
+
+  const bc = level.beacon;
+  if (Math.hypot(p.x - bc.x, p.z - bc.z) < BEACON_REACH && p.y > bc.y - 0.2) {
+    s.status = 'won';
+    events.push({ type: 'won', x: p.x, y: p.y, z: p.z });
+  }
+  return events;
+}
