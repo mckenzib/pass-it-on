@@ -20,7 +20,7 @@ export const theBigWall: Level = {
   spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 5.2, z: -10.8 }, { x: 0, y: 5.2, z: -39.5 }, { x: 0, y: 12.3, z: -54.5 }, { x: 0, y: 12.3, z: -81.5 }],
   beacon: { x: 0, y: 19.4, z: -105 },
   tips: [
-    { spot: 0, before: 'A tall one. Jump, then press X near the top. The pale block shows where your step will go.', after: 'Climb up and do it again. You can jump up through a body from below.' },
+    { spot: 0, before: 'A tall one. Jump, then press X near the top.', after: 'Climb up and do it again. You can jump up through a body from below.' },
     { spot: 1, before: 'Cannons! Time it, or let somebody block the way. Then jump out and press X in mid-air.', after: 'The sea is too far down to help here. Hang in the air instead.' },
     { spot: 2, before: 'The lift stops a little too low. It needs somebody on it.', after: 'They go up and down with it now. Climb on!' },
     { spot: 3, before: 'Too far for one. Build a bridge across the sky, and watch that cannon.', after: 'From one to the next, then stop again.' },

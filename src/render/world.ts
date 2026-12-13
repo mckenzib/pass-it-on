@@ -1,5 +1,5 @@
 // Draws a level and everyone in it. Reads the game state and never changes it.
-import { stepHeight, solidsOf } from '../sim/game';
+import { solidsOf } from '../sim/game';
 import { BALL_RADIUS, WARNING_TICKS } from '../sim/cannons';
 import { CRACK_TICKS, holds, windNow, windSoon } from '../sim/ice';
 import { jetLength, jetNow, jetSoon, tideLevel } from '../sim/fire';
@@ -33,7 +33,7 @@ const PAIRS: { button: V3; gate: V3 }[] = [{ button: hex('#ff4d5e'), gate: GOLD 
 
 const SPIKE = cone(0.2, 0.015, 0.62, 14), TRUNK = cone(0.16, 0.11, 1, 12), BOWL = cone(0.55, 1.05, 0.8, 28), ISLE = cone(1, 0.8, 1, 30);
 const BUTTON_TOP = cone(0.95, 0.85, 0.22, 32), BUTTON_BASE = cone(1.2, 1.15, 0.1, 32), FLAG = cone(0.75, 0.68, 0.07, 30);
-const PEDESTAL = roundBox(2.6, 0.7, 2.6, 0.22), PREVIEW = roundBox(0.94, 1, 0.94, 0.2);
+const PEDESTAL = roundBox(2.6, 0.7, 2.6, 0.22);
 
 const POST = cone(0.75, 0.6, 1, 20), BARREL = cone(0.6, 0.42, 1.8, 24);
 const MARK = roundBox(1, 0.02, 0.07, 0.009);
@@ -336,7 +336,6 @@ function player(s: State, clock: number): void {
   else put(RING, chain(move(p.x, SEA + 0.1, p.z), scale(0.52)), WHITE, { alpha: 0.8, noShadow: true });
   const want = moving > 1 ? Math.atan2(p.vx, p.vz) : 0, speed = moving > 1 ? 0.25 : p.grounded ? 0.05 : 0;
   turn += Math.atan2(Math.sin(want - turn), Math.cos(want - turn)) * speed;
-  if (!p.grounded && p.y > SEA + 0.5) put(PREVIEW, move(p.x, stepHeight(s) + 0.5, p.z), tint(col, c => mix(c, 1, 0.45)), { alpha: 0.6, emit: 0.5, noShadow: true });
   person(clock, p.x, p.y, p.z, turn, col, { squash: squash + pop * 0.7, walk: p.grounded ? Math.min(1, moving / SPEED) : 0, flame: true });
 }
 

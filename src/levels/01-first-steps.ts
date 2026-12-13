@@ -21,7 +21,7 @@ export const firstSteps: Level = {
     { spot: 0, before: 'Arrow keys to move, space to jump. The far side looks a bit far. Go on, jump!', after: 'Your body floats where you fell. Use it to get across!' },
     { spot: 1, before: 'Too high to jump? Press X to stop right there and become a step.', after: 'Up you go, then hop down the stones on the other side.' },
     { spot: 2, before: 'This water is too wide for one. Jump as far as you can.', after: 'Jump from the one who’s floating and go further.' },
-    { spot: 3, before: 'Taller than one step. Jump, then press X near the top. The pale block shows where your step will go.', after: 'Climb up and do it again. You can jump up through a body from below.' },
+    { spot: 3, before: 'Taller than one step. Jump, then press X near the top.', after: 'Climb up and do it again. You can jump up through a body from below.' },
   ],
   trees: [[-4.2, 0, 5, 1], [4.1, 0, 2, 0.8], [-4, 0, -20, 0.9], [4.2, 0, -16, 1.1], [4.6, 2.9, -27, 0.8], [-4.6, 2.9, -30, 1.1], [-4.2, 0, -56, 1], [4.2, 0, -58.5, 0.8], [4.2, 0, -78, 1], [-4.2, 0, -82, 0.8], [-4.6, 5.2, -88, 0.9], [4.6, 5.2, -91, 1.1], [-4.4, 5.2, -101, 1.2], [4.4, 5.2, -102, 1]],
 };

@@ -49,7 +49,6 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
 
 - You can jump up through bodies and land on top.
 - A step never ends up too high for the next one to reach.
-- A pale block shows where your step will go.
 - You can't leave a body where the next one appears.
 
 ## Controls
