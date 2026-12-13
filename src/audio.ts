@@ -36,6 +36,7 @@ export function play(e: GameEvent): void {
     case 'button': return beep(520, 0.12, 'square', 0.03, 700);
     case 'gate': return beep(180, 0.25, 'triangle', 0.05, 240);
     case 'refused': return beep(160, 0.12, 'square', 0.03);
+    case 'fire': return beep(120, 0.12, 'sine', 0.05, 60);
     case 'won': return tune(523, 659, 784, 1047, 1319);
     case 'out': return tune(392, 330, 262, 196);
   }

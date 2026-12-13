@@ -1,4 +1,5 @@
 import { createGame, step } from '../src/sim/game';
+import { ferryBox } from '../src/sim/movers';
 import type { Input, Level, Player, State } from '../src/sim/types';
 
 interface Moves { jumpAt?: (p: Player) => boolean; stepAt?: (p: Player) => boolean; maxTicks?: number }
@@ -18,30 +19,54 @@ export class Pilot {
    * Heads for (x, z). Ends on arriving and standing still with no jump left to make, on winning, or once the next person
    * is ready after this one stays behind. Throws if it takes too long.
    */
-  go(x: number, z: number, { jumpAt, stepAt, maxTicks = 600 }: Moves = {}): this {
+  go(toX: number | (() => number), toZ: number | (() => number), { jumpAt, stepAt, maxTicks = 600 }: Moves = {}): this {
     const { s } = this, gen = s.gen;
+    const at = (v: number | (() => number)) => (typeof v === 'number' ? v : v());
     let jumping = false;
     for (let t = 0; t < maxTicks; t++) {
       if (s.status !== 'play') return this;
       const p = s.player;
       if (s.gen !== gen) { if (p) return this; this.wait(1); continue; }
       if (!p) { this.wait(1); continue; }
-      const dx = toward(x - p.x), dz = toward(z - p.z);
+      const dx = toward(at(toX) - p.x), dz = toward(at(toZ) - p.z);
       if (!dx && !dz && p.grounded && !jumpAt?.(p) && Math.hypot(p.vx, p.vz) < 0.3) return this;
       // A new jump needs the key let go first, just as for a person.
       if (p.grounded) jumping = !this.inputs[this.inputs.length - 1]?.jump && (jumpAt?.(p) ?? false);
       this.tick({ x: dx, z: dz, jump: jumping, step: stepAt?.(p) ?? false });
     }
     const p = s.player;
-    throw new Error(`Timed out heading for ${x}, ${z}; at ${p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}` : 'nobody'}`);
+    throw new Error(`Timed out heading for ${at(toX)}, ${at(toZ)}; at ${p ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}` : 'nobody'}`);
+  }
+
+  /** Stands still until something is so. */
+  until(ready: (s: State) => boolean): this {
+    for (let t = 0; t < 1500; t++) { if (ready(this.s)) return this; this.wait(1); }
+    throw new Error('Waited too long');
+  }
+  /** How far out a ferry is, from 0 to 1. */
+  out(id: string): number {
+    const f = this.s.level.ferries!.find(o => o.id === id)!, b = ferryBox(this.s, f), by = f.by;
+    return Math.max(...(['x', 'y', 'z'] as const).map(k => (by[k] ? ((k === 'x' ? b.x0 - f.box.x0 : k === 'y' ? b.y0 - f.box.y0 : b.z0 - f.box.z0) / by[k]) : 0)));
+  }
+  /** Waits for a ferry to come in, and walks to its middle. */
+  board(id: string): this {
+    const f = this.s.level.ferries!.find(o => o.id === id)!, b = () => ferryBox(this.s, f);
+    this.until(() => this.out(id) < 0.02);
+    return this.go(() => (b().x0 + b().x1) / 2, () => (b().z0 + b().z1) / 2);
+  }
+  /** Waits for a cannonball to clear x, then runs past its lane at z. */
+  dash(x: number, lane: number): this {
+    this.go(x, lane + 1.5);
+    this.until(s => s.balls.some(b => Math.abs(b.z - lane) < 0.1 && (b.x - x) * Math.sign(b.vx) > 0.8 && (b.x - x) * Math.sign(b.vx) < 2));
+    return this.go(x, lane - 1.5);
   }
 
   /** Walks to (x, z) and stops there as a step. */
-  stay(x: number, z: number): this {
+  stay(x: number | (() => number), z: number | (() => number)): this {
     this.go(x, z);
     const gen = this.s.gen;
     this.tick({ x: 0, z: 0, jump: false, step: true });
-    if (this.s.gen === gen) throw new Error(`Could not stop at ${x}, ${z}`);
+    if (this.s.gen === gen) throw new Error(`Could not stop`);
     while (this.s.flight) this.wait(1);
     return this.wait(1);
   }

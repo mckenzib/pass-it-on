@@ -19,30 +19,25 @@ Ben wants something unique and fun to play on the web, beyond the simple games h
 
 ## What you'd play
 
-**Eight short levels**, one to two minutes each. Each adds one new idea, and the last combines them.
+**Twelve long levels in three worlds** (changed after Ben's first play-test on 2026-12-12: eight short levels felt too short and too easy). Each level is a journey at least as long as the first test course, with several different obstacles and a checkpoint after each.
 
-| # | Level | New idea |
-|---|---|---|
-| 1 | First Steps | Bodies float. Press X to become a step. |
-| 2 | Pins and Needles | Bodies cover spikes. |
-| 3 | Hold the Door | A body keeps a button pressed. |
-| 4 | The Big Wall | Build a staircase in mid-air. |
-| 5 | Heavy Company | Two linked lifts: bodies on one raise the other. |
-| 6 | Cannon Cove | Bodies block cannonballs. |
-| 7 | The Ferry | Bodies ride on moving platforms. |
-| 8 | The Beacon | Everything together, and a big finish. |
+| World | Levels | Look | Obstacles |
+|---|---|---|---|
+| Water | 1 to 4 | As it is now: sea, islands, morning to afternoon | Gaps, ledges, spikes, buttons and gates, tall walls, ferries, lifts, cannons |
+| Ice | 5 to 8 | To be designed | To be designed |
+| Lava | 9 to 12 | To be designed | To be designed |
 
-Levels 1 to 4 grow out of the test level. Levels 5 to 8 are new.
+Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall. Levels 3 and 4 mix in the most.
 
-**Family size:** each level has its own, usually five to eight. It starts as the fewest bodies the level needs, plus three spare, and gets adjusted after play-testing.
+**Family size:** each level has its own, usually nine to twelve. It starts as the fewest bodies the level needs, plus three spare, and gets adjusted after play-testing.
 
 **Score:** how many of the family are left. Each level shows your best and a target to beat. Time is shown but doesn't affect the score.
 
-**Losing:** you restart that level only, right away. Longer levels have one checkpoint where new family members appear.
+**Losing:** you restart that level only, right away. New family members appear at the last checkpoint reached.
 
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 
-**Ending:** all eight beacons light up and the whole family celebrates.
+**Ending:** all twelve beacons light up and the whole family celebrates.
 
 ## Rules that stay from the test
 
@@ -58,7 +53,7 @@ Levels 1 to 4 grow out of the test level. Levels 5 to 8 are new.
 
 ## Look and sound
 
-Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each pair of levels gets its own time of day: morning, afternoon, sunset, then night for the finale, when the flame matters most. Sound effects stay, with simple background music added. Anyone whose device asks for less motion gets a calmer version.
+Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each world has its own look, and the last lava level is the finale. Sound effects stay, with simple background music added. Anyone whose device asks for less motion gets a calmer version.
 
 ## Ways to build it
 
@@ -80,7 +75,7 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 
 1. **Set up and move over.** The test level plays the same in the new project.
 2. **Levels 1 to 4**, the map, scoring and quick restarts. **Ben plays it here**, before any new ideas are added.
-3. **Levels 5 to 8**, one new idea at a time.
+3. **The ice world, then the lava world**, each planned with Ben first.
 4. **Touch controls**, music, times of day and the ending.
 5. **Final play-through** on a computer and a phone, with difficulty adjusted.
 

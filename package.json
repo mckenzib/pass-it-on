@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:quick": "vitest run --exclude 'tests/alone-*'"
   },
   "devDependencies": {
     "typescript": "~5.8",

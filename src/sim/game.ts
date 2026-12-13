@@ -1,3 +1,5 @@
+import { moveBalls } from './cannons';
+import { ferryBox, ferryUnder, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
 import type { Body, BodyKind, GameEvent, Input, Level, State, Vec3 } from './types';
 
@@ -26,6 +28,7 @@ export function createGame(level: Level): State {
     level, tick: 0, gen: 0, family: level.minBodies + 3, spot: 0, usedHere: 0,
     player: null, flight: null, bodies: [],
     gateOpen: Object.fromEntries(level.gates.map(g => [g.button, 0])),
+    balls: [], riding: null,
     status: 'play',
     coyote: 0, jumpBuf: 0, jumpHeld: false, stepHeld: false, onBody: false,
     pressed: Object.fromEntries(level.buttons.map(b => [b.id, false])),
@@ -40,14 +43,25 @@ function born(s: State, events: GameEvent[]): void {
   s.coyote = 0;
   s.jumpBuf = 0;
   s.onBody = false;
+  s.riding = null;
   events.push({ type: 'born', ...at });
+}
+
+/** Everything solid that never moves: land, walls and closed gates. */
+function fixedOf(s: State): Solid[] {
+  const out: Solid[] = [...s.level.lands, ...s.level.walls];
+  for (const g of s.level.gates) if (s.gateOpen[g.button] <= GATE_PASSABLE) out.push(g);
+  return out;
 }
 
 /** Everything solid right now. Also used to find where a landing shadow goes. */
 export function solidsOf(s: State): Solid[] {
-  const out: Solid[] = [...s.level.lands, ...s.level.walls];
-  for (const g of s.level.gates) if (s.gateOpen[g.button] <= GATE_PASSABLE) out.push(g);
-  for (const b of s.bodies) out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true });
+  const out = fixedOf(s), ferries = s.level.ferries ?? [];
+  for (const f of ferries) out.push({ ...ferryBox(s, f), ride: f.id });
+  for (const b of s.bodies) {
+    const ride = ferries.find(f => f.id === b.on)?.id;
+    out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true, ride });
+  }
   return out;
 }
 
@@ -57,6 +71,12 @@ const onButton = (q: Vec3, b: Vec3) => overButton(q, b) && q.y < b.y + 0.25 && q
 function buttonUnder(s: State): ({ id: string } & Vec3) | undefined {
   const p = s.player!;
   return s.level.buttons.find(b => overButton(p, b) && p.y < b.y + 3 && p.y > b.y - 0.1);
+}
+
+/** Too close to where the next person appears. */
+function nearSpot(s: State, p: Vec3): boolean {
+  const at = s.level.spots[s.spot];
+  return Math.hypot(p.x - at.x, p.z - at.z) < KEEP_CLEAR && p.y < at.y + 3;
 }
 
 /** Where X would leave a body: always low enough for the next one to reach. */
@@ -118,6 +138,11 @@ export function step(s: State, input: Input): GameEvent[] {
   updateButtons(s, events);
   if (s.status !== 'play') return events;
   s.tick++;
+  if (s.level.ferries?.length) moveFerries(s, fixedOf(s));
+  if (s.level.cannons?.length && moveBalls(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events)) {
+    leave(s, 'shot', stepHeight(s), ferryUnder(s, s.player!), events);
+    return events;
+  }
 
   if (s.flight) {
     if (++s.flight.t > FLIGHT_TICKS) { s.flight = null; born(s, events); }
@@ -146,12 +171,13 @@ export function step(s: State, input: Input): GameEvent[] {
   const wasAir = !p.grounded, fell = p.vy;
   const ground = slide(p, solidsOf(s), 1 / 60);
   s.onBody = ground?.body === true;
+  if (ground) s.riding = ground.ride ?? null;
   if (p.grounded) p.from = p.y;
   if (!p.grounded && !wasAir && p.vy <= 0) p.vy = Math.max(p.vy, -0.5);
   if (p.grounded && wasAir && fell < -3) events.push({ type: 'land', x: p.x, y: p.y, z: p.z });
 
   // Checkpoints: standing on real ground at or past a later spot
-  if (p.grounded && !s.onBody) {
+  if (p.grounded && !s.onBody && !s.riding) {
     for (let i = s.spot + 1; i < level.spots.length; i++) {
       const at = level.spots[i];
       if (p.z < at.z + 1.5 && p.y > at.y - 0.3) {
@@ -163,12 +189,11 @@ export function step(s: State, input: Input): GameEvent[] {
 
   // Step: one body per press
   if (stepEdge) {
-    const at = level.spots[s.spot];
-    if (Math.hypot(p.x - at.x, p.z - at.z) < KEEP_CLEAR && p.y < at.y + 3) {
+    if (nearSpot(s, p)) {
       events.push({ type: 'refused', x: p.x, y: p.y, z: p.z });
     } else {
       const b = buttonUnder(s);
-      leave(s, 'stay', stepHeight(s), b ? b.id : null, events);
+      leave(s, 'stay', stepHeight(s), b ? b.id : ferryUnder(s, p), events);
       return events;
     }
   }

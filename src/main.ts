@@ -61,11 +61,14 @@ function hintFor(s: State): string {
   return tip ? (s.usedHere ? tip.after : tip.before) : '';
 }
 
+/** Cannons further off are seen but not heard. */
+const near = (z: number) => Math.abs(z - (game.player?.z ?? Infinity)) < 12;
+
 function tick(): void {
   if (note.ticks > 0) note.ticks--;
   const events = step(game, script.shift() ?? keyboard.read());
   for (const e of events) {
-    play(e);
+    if (e.type !== 'fire' || near(e.z)) play(e);
     if (e.type === 'refused') note = { text: 'Not here. The next one needs room to arrive.', ticks: 120 };
     if (e.type === 'out') waiting = RETRY_TICKS;
     if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.family - game.gen, store); }
@@ -114,5 +117,5 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
 
 // For checking the game by script while developing. Left out of the built version.
 if (import.meta.env.DEV) {
-  Object.assign(window, { debug: { start, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; } } });
+  Object.assign(window, { debug: { start, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }

@@ -1,24 +1,30 @@
 // Draws a level and everyone in it. Reads the game state and never changes it.
 import { stepHeight, solidsOf } from '../sim/game';
+import { BALL_RADIUS, WARNING_TICKS } from '../sim/cannons';
+import { ferryBox } from '../sim/movers';
 import { below } from '../sim/physics';
 import type { Box, GameEvent, Level, State, Vec3 } from '../sim/types';
-import { BALL, camera, chain, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, type Look, type Mat, type Mesh, type V3 } from './engine';
+import { BALL, camera, chain, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, turnZ, type Look, type Mat, type Mesh, type V3 } from './engine';
 import { calm, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
 
 const SEA = -1.2, SPEED = 6.5;
 const MORNING: Look = { top: hex('#2f8fe0'), low: hex('#bfe9f5'), fog: hex('#a9dcef'), light: [1.4, 1.22, 0.98], ambient: 0.5, sun: norm([-0.55, 0.85, 0.5]), haze: 0.0075, gloss: 0.55 };
 const SAND = hex('#f7e3b8'), MINT = hex('#6fdba0'), BLUE = hex('#69c3f0'), CORAL = hex('#ff5f7a');
 // Each button matches its gate: the first is red and gold, as the hints say.
-const PAIRS: { button: V3; gate: V3 }[] = [{ button: hex('#ff4d5e'), gate: GOLD }, { button: hex('#3f8cff'), gate: hex('#58b4ff') }, { button: hex('#9a4df0'), gate: hex('#c58cff') }];
+const PAIRS: { button: V3; gate: V3 }[] = [{ button: hex('#ff4d5e'), gate: GOLD }, { button: hex('#3f8cff'), gate: hex('#58b4ff') }, { button: hex('#9a4df0'), gate: hex('#c58cff') },
+  { button: hex('#1f9e5a'), gate: hex('#7fd88f') }, { button: hex('#ff8a1f'), gate: hex('#ffb36b') }];
 
 const SPIKE = cone(0.2, 0.015, 0.62, 14), TRUNK = cone(0.16, 0.11, 1, 12), BOWL = cone(0.55, 1.05, 0.8, 28), ISLE = cone(1, 0.8, 1, 30);
 const BUTTON_TOP = cone(0.95, 0.85, 0.22, 32), BUTTON_BASE = cone(1.2, 1.15, 0.1, 32), FLAG = cone(0.75, 0.68, 0.07, 30);
 const PEDESTAL = roundBox(2.6, 0.7, 2.6, 0.22), PREVIEW = roundBox(0.94, 1, 0.94, 0.2);
 
+const POST = cone(0.75, 0.6, 1, 20), BARREL = cone(0.6, 0.42, 1.8, 24);
+const WOOD = hex('#b9743f'), PLANK = hex('#e9a860'), BALL_COLOUR = hex('#e8344a');
+
 // ---- Fixed scenery, worked out once per level ----
 interface Part { m: Mesh; at: Mat; side: V3; top: V3 }
 interface Block { box: Box; parts: Part[]; fade: number }
-interface Stage { blocks: Block[]; gates: { block: Block; button: string; colour: V3 }[]; spikes: Mat[]; clouds: { x: number; y: number; z: number; s: number }[]; isles: { x: number; z: number; r: number; h: number }[] }
+interface Stage { ferries: { deck: Mesh; rail: Mesh }[]; blocks: Block[]; gates: { block: Block; button: string; colour: V3 }[]; spikes: Mat[]; clouds: { x: number; y: number; z: number; s: number }[]; isles: { x: number; z: number; r: number; h: number }[] }
 const stages = new WeakMap<Level, Stage>();
 
 const middle = (b: Box): V3 => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2];
@@ -47,8 +53,9 @@ function stageFor(level: Level): Stage {
   const far = Math.min(...level.lands.map(l => l.z0)) - 60;
   const clouds = [], isles = [];
   for (let i = 0, z = 10; z > far; i++, z -= 7.5) clouds.push({ x: (i % 2 ? 1 : -1) * (16 + cycle(i, 13) % 30), y: 7 + cycle(i, 5) % 13, z, s: 2.4 + (cycle(i, 7) % 4) * 0.5 });
-  for (let i = 0, z = 4; z > far; i++, z -= 8) isles.push({ x: (i % 2 ? 1 : -1) * (14 + cycle(i, 11) % 24), z, r: 2.4 + cycle(i, 5) % 4, h: 1.6 + cycle(i, 3) % 6 });
-  const stage = { blocks, gates, spikes, clouds, isles };
+  for (let i = 0, z = 4; z > far; i++, z -= 8) isles.push({ x: (i % 2 ? 1 : -1) * (24 + cycle(i, 11) % 24), z, r: 2.4 + cycle(i, 5) % 4, h: 1.6 + cycle(i, 3) % 6 });
+  const ferries = (level.ferries ?? []).map(({ box: b }) => ({ deck: roundBox(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, 0.16), rail: roundBox(b.x1 - b.x0 - 0.5, 0.06, 0.16, 0.03) }));
+  const stage = { ferries, blocks, gates, spikes, clouds, isles };
   stages.set(level, stage);
   return stage;
 }
@@ -75,6 +82,7 @@ export function tickView(s: State, events: GameEvent[]): void {
   bits = bits.filter(b => b.life > 0);
   const left = FAMILY[Math.max(0, s.gen - 1)];
   for (const e of events) switch (e.type) {
+    case 'fire': spray({ ...e, x: e.x - Math.sign(e.x) * 1.2 }, 5, [WHITE], 1.5, 1.5, 0.16); break;
     case 'jump': squash = -0.28; break;
     case 'land': squash = 0.3; spray({ ...e, y: e.y + 0.05 }, 5, [WHITE], 2.4, 1.2, 0.07); break;
     case 'born': pop = 1; spray({ ...e, y: e.y + 0.4 }, 14, [FAMILY[s.gen], WHITE], 3, 4, 0.1); break;
@@ -131,6 +139,31 @@ function scenery(s: State, clock: number, q: Vec3): void {
   }
   for (const [x, y, z, size] of level.trees) if (z < q.z + 4) tree(clock, x, y, z, size);
   for (const at of stage.spikes) put(SPIKE, at, CORAL, { top: WHITE, gloss: 0.9 });
+
+  (level.ferries ?? []).forEach((f, i) => {
+    const b = ferryBox(s, f), [x, y, z] = middle(b), { deck, rail } = stage.ferries[i];
+    put(deck, move(x, y, z), WOOD, { top: PLANK });
+    for (const dz of [-0.95, 0, 0.95]) put(rail, move(x, b.y1 + 0.005, z + dz), WHITE, { alpha: 0.8, noShadow: true });
+    if (f.by.y) put(POST, chain(move(x, SEA - 1, z), scale(1, b.y0 - SEA + 1, 1)), WHITE);             // a lift stands on a post
+    // Lights along the way it goes
+    for (let k = 0; k <= 8; k++) {
+      const u = k / 8, o = f.box, side = f.by.x ? 0 : (o.x1 - o.x0) / 2 + 0.4;
+      for (const way of f.by.x ? [1] : [-1, 1]) put(BALL, chain(move((o.x0 + o.x1) / 2 + f.by.x * u + side * way, o.y1 - 0.1 + f.by.y * u, f.by.x ? o.z1 + 0.4 : (o.z0 + o.z1) / 2 + f.by.z * u), scale(0.16)), GOLD, { emit: 0.8, noShadow: true });
+    }
+  });
+  for (const c of level.cannons ?? []) {
+    const due = c.every - (((s.tick - (c.after ?? 0)) % c.every) + c.every) % c.every, warm = due < WARNING_TICKS ? 1 - due / WARNING_TICKS : 0;
+    const kick = calm ? 0 : Math.max(0, 1 - (c.every - due) / 10) * 0.35;
+    put(POST, chain(move(c.x, SEA - 1, c.z), scale(1.5, c.y - SEA + 0.6, 1.5)), SAND);
+    put(BARREL, chain(move(c.x - c.dir * (0.7 + kick), c.y, c.z), turnZ(-c.dir * Math.PI / 2)), INK, { gloss: 1.2 });
+    put(BALL, chain(move(c.x - c.dir * (0.7 + kick), c.y, c.z), scale(1.15)), INK, { gloss: 1.2 });
+    if (warm) glow(c.x + c.dir * 1.1, c.y, c.z, 0.6 + warm * 1.6, FIRE, warm);
+  }
+  if (s.status !== 'won') for (const b of s.balls) {
+    put(BALL, chain(move(b.x, b.y, b.z), scale(BALL_RADIUS * 2)), BALL_COLOUR, { gloss: 1.5 });
+    puff(b.x - Math.sign(b.vx) * 0.5, b.y, b.z, 0.16, WHITE, 0.6);
+    puff(b.x - Math.sign(b.vx) * 0.85, b.y, b.z, 0.1, WHITE, 0.4);
+  }
 
   level.buttons.forEach((b, n) => {
     const pair = PAIRS[n % PAIRS.length], on = s.pressed[b.id];
@@ -200,7 +233,7 @@ const drawBits = (): void => { for (const b of bits) puff(b.x, b.y, b.z, b.size 
 
 export function drawGame(s: State, clock: number): void {
   const q = focus(s), b = s.level.beacon;
-  if (s.status === 'won') aim([b.x + (calm ? 0 : Math.sin(wonTicks * 0.004) * 5), b.y + 4.2, b.z + 13], [b.x, b.y + 1.6, b.z]);
+  if (s.status === 'won') aim([b.x + (calm ? 0 : Math.sin(wonTicks * 0.004) * 5), b.y + 4.2, b.z + 8 + s.family * 0.75], [b.x, b.y + 1.6, b.z]);
   else { const y = Math.max(s.flight ? q.y - 1 : q.y, SEA); aim([q.x * 0.75, y + 5.8, q.z + 9.6], [q.x * 0.8, y + 1, q.z - 3.6]); }
   scenery(s, clock, q);
   if (s.status === 'won') party(s, clock); else bodies(s, clock);
