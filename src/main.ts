@@ -152,5 +152,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
 
 // For checking the game by script while developing. Left out of the built version.
 if (import.meta.env.DEV) {
+  const wanted = LEVELS.findIndex(l => l.id === Number(new URLSearchParams(location.search).get('level')));   // ?level=9 goes straight to it
+  if (wanted >= 0) start(wanted);
   Object.assign(window, { debug: { start, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }
