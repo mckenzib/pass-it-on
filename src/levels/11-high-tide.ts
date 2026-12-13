@@ -1,15 +1,17 @@
 import type { Level } from '../sim/types';
-import { flood, lowRock, rock, ventRow } from './colors';
+import { fireWall, flood, lowRock, rock } from './colors';
+
+const wall = fireWall(0.8, -36);
 
 /** A flooding road; a wall of fire and a float; a climb out of a flooding yard; a very long flooding road; a leap. */
 export const highTide: Level = {
   id: 11, name: 'High Tide', world: 'lava', time: 'sunset', needs: [1, 2, 2, 2, 1],
   lands: [
     rock(0.8, 8, -4), lowRock(0, -4, -25), rock(0.8, -25, -32), rock(0.8, -32, -41, 2.5), rock(0, -49.5, -56),
-    lowRock(-0.6, -56, -66, 5.5), rock(4.6, -66, -73), lowRock(3.8, -73, -107), rock(4.6, -107, -114), rock(4.6, -124, -142),
+    ...wall.beams, lowRock(-0.6, -56, -66, 5.5), rock(4.6, -66, -73), lowRock(3.8, -73, -107), rock(4.6, -107, -114), rock(4.6, -124, -142),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
-  jets: ventRow(0.8, -36, 2.5),
+  jets: wall.jets,
   tides: [flood(0, -4, -25), flood(-0.6, -56, -66), flood(3.8, -73, -107)],
   spots: [{ x: 0, y: 0.8, z: 5 }, { x: 0, y: 0.8, z: -28 }, { x: 0, y: 0, z: -52.5 }, { x: 0, y: 4.6, z: -69 }, { x: 0, y: 4.6, z: -110 }],
   beacon: { x: 0, y: 4.6, z: -135 },

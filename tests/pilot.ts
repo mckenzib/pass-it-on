@@ -76,10 +76,10 @@ export class Pilot {
     const f = this.s.level.ferries!.find(o => o.id === id)!, b = ferryBox(this.s, f), by = f.by;
     return Math.max(...(['x', 'y', 'z'] as const).map(k => (by[k] ? ((k === 'x' ? b.x0 - f.box.x0 : k === 'y' ? b.y0 - f.box.y0 : b.z0 - f.box.z0) / by[k]) : 0)));
   }
-  /** Waits for a ferry to come in, and walks to its middle. */
+  /** Waits for a ferry to have just come in, and walks to its middle. */
   board(id: string): this {
     const f = this.s.level.ferries!.find(o => o.id === id)!, b = () => ferryBox(this.s, f);
-    this.until(() => this.out(id) < 0.02);
+    this.until(() => this.out(id) > 0.1).until(() => this.out(id) < 0.02);
     return this.go(() => (b().x0 + b().x1) / 2, () => (b().z0 + b().z1) / 2);
   }
   /** Waits for a cannonball to clear x, then runs past its lane at z. */

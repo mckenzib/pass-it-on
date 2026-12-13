@@ -1,12 +1,14 @@
 import type { Level } from '../sim/types';
-import { flameGate, flood, floe, lowRock, rock, ventRow } from './colors';
+import { fireWall, flameGate, flood, floe, lowRock, rock, ventRow } from './colors';
+
+const wall = fireWall(0, -15.5);
 
 /** Cannons and a wall of fire; crumbling stones and a climb; a flooding road with a flame gate; a lift; a bridge in the sky; the top. */
 export const theVolcano: Level = {
   id: 12, name: 'The Volcano', world: 'lava', time: 'night', needs: [1, 2, 2, 1, 2, 3],
   lands: [
     rock(0, 8, -11), rock(0, -11, -20, 2.5), rock(0, -20, -27), rock(5.2, -35.8, -43), lowRock(4.4, -43, -64), rock(5.2, -64, -71),
-    rock(12.3, -75, -82), rock(12.3, -97, -106), rock(19.4, -106, -134),
+    ...wall.beams, rock(12.3, -75, -82), rock(12.3, -97, -106), rock(19.4, -106, -134),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
   floes: [floe(-1.4, -29.9), floe(1.2, -33.8)],
@@ -16,7 +18,7 @@ export const theVolcano: Level = {
     { x: 12, y: 0.55, z: -7, dir: -1, every: 72, after: 36, speed: 9, range: 24 },
     { x: 12, y: 19.95, z: -119, dir: -1, every: 66, speed: 10, range: 24 },
   ],
-  jets: [...ventRow(0, -15.5, 2.5), ...flameGate(1, 4.4, -53.5), ...ventRow(19.4, -114, 5.5, 60, 80)],
+  jets: [...wall.jets, ...flameGate(1, 4.4, -53.5), ...ventRow(19.4, -114, 5.5, 60, 80)],
   tides: [flood(4.4, -43, -64, 280)],
   spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -23 }, { x: 0, y: 5.2, z: -39 }, { x: 0, y: 5.2, z: -66.5 }, { x: 0, y: 12.3, z: -77.5 }, { x: 0, y: 12.3, z: -100 }],
   beacon: { x: 0, y: 19.4, z: -128 },

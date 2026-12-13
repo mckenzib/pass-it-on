@@ -1,10 +1,10 @@
 # Pass It On: plan for the full game
 
-*December 12, 2026. Waiting for Ben's approval. Nothing here is built yet.*
+*First written December 12, 2026. Updated December 13, 2026. All twelve levels are built. Music and the ending are still to come.*
 
 ## What it is
 
-You have a family of little block people and one flame. Whenever one of them falls or stops, the body stays behind for the next one to climb on, float on or hide behind. Get the flame to the beacon with as many of the family left as you can.
+You have a family of little block people and one flame. Whenever one of them falls or stops, the body stays behind for the next one to climb on, float on or hide behind. Get the flame to the beacon with as few staying behind as you can.
 
 ## Why make it
 
@@ -12,7 +12,7 @@ Ben wants something unique and fun to play on the web, beyond the simple games h
 
 **It works if:**
 - A new player gets the idea within a minute, without reading instructions.
-- People replay a level to save one more of the family.
+- People replay a level to leave one fewer behind.
 - When you get stuck, you can see why, and it feels like your choice rather than the game's fault.
 
 **It has failed if** it needs a lot of explaining (as One More Quarter did), makes you replay long stretches, or turns fiddly about exact placement.
@@ -25,17 +25,21 @@ Ben wants something unique and fun to play on the web, beyond the simple games h
 |---|---|---|---|
 | Water | 1 to 4 | As it is now: sea, islands, morning to afternoon | Gaps, ledges, spikes, buttons and gates, tall walls, ferries, lifts, cannons |
 | Ice | 5 to 8 | Snow, pine trees and a cold sky, morning to afternoon | Slippery ice (a body left while sliding glides on), thin ice that breaks, blizzards that a body shelters you from |
-| Lava | 9 to 12 | To be designed | To be designed |
+| Lava | 9 to 12 | Dark rock and volcanoes in a sea of lava, afternoon to night | Walls of fire that a body plugs, flame throwers that a body shields you from, vents that come and go, roads that flood with lava, rock that crumbles |
 
 Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall. Levels 3 and 4 mix in the most.
 
 Ice levels: 5 Slip and Slide, 6 Thin Ice, 7 Windbreak, 8 The Frozen Peak.
 
-**Family size:** each level has its own, usually nine to twelve. It starts as the fewest bodies the level needs, plus three spare, and gets adjusted after play-testing.
+Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
 
-**Score:** how many of the family are left. Each level shows your best and a target to beat. Time is shown but doesn't affect the score.
+**Family size:** every checkpoint brings a fresh family, so a level never has to be done in one go (changed on 2026-12-13 after Ben found starting over frustrating). Each family is the fewest bodies that stretch needs, plus two spare: three to five people.
 
-**Losing:** you restart that level only, right away. New family members appear at the last checkpoint reached.
+**Score:** how many stayed behind over the whole level; fewer is better. Each level shows your best and a target to beat. Time is shown but doesn't affect the score.
+
+**Losing:** when a family runs out, a new one sets out from the last checkpoint right away.
+
+**Saving:** the game saves itself at every checkpoint. After a reload, the title offers to carry on from there. It keeps one place, in the level last played.
 
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 

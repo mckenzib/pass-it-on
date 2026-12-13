@@ -234,7 +234,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     cross(p, 0, -4, -12.5, 1);
     p.go(0, -23);
     plug(p, 0, -25);
-    const vents = () => p.go(0, -39.5).flameOut(5).go(0, -43).flameOut(12).go(0, -47).flameOut(19).go(0, -51);
+    const vents = () => p.go(0, -39.5).flameOut(10).go(0, -43).flameOut(17).go(0, -47).flameOut(24).go(0, -51);
     vents();
     p.go(0, -53.2, { jumpAt: () => true, stepAt: atTop });
     const b = p.s.bodies[p.s.bodies.length - 1];
