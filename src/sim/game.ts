@@ -43,7 +43,8 @@ function born(s: State, events: GameEvent[]): void {
   events.push({ type: 'born', ...at });
 }
 
-function solidsOf(s: State): Solid[] {
+/** Everything solid right now. Also used to find where a landing shadow goes. */
+export function solidsOf(s: State): Solid[] {
   const out: Solid[] = [...s.level.lands, ...s.level.walls];
   for (const g of s.level.gates) if (s.gateOpen[g.button] <= GATE_PASSABLE) out.push(g);
   for (const b of s.bodies) out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true });
