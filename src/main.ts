@@ -6,6 +6,7 @@ import { startEngine } from './render/engine';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
 import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
+import { familyNote } from './ui/family';
 import { LevelMap } from './ui/map';
 import { Pads } from './ui/pads';
 import { screens, type Do } from './ui/screens';
@@ -121,6 +122,7 @@ function frame(now: number): void {
   }
   if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else drawGame(game, clock);
   screens.hud(mode === 'title' || mode === 'map' ? null : game);
+  screens.note(mode === 'play' ? familyNote(game) : '');
   screens.hint(mode === 'play' ? hintFor(game) : '');
   pads.draw(mode === 'play' && game.status === 'play');
   requestAnimationFrame(frame);

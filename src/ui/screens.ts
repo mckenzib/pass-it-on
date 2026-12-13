@@ -19,7 +19,7 @@ function panel(title: string, body: string, go = '', small = '', more: Do[] = []
   p.hidden = false;
   p.innerHTML = `<h1>${title}</h1><p>${body}</p>${go && `<button type="button" tabindex="-1" class="go">${go}</button>`}${small && `<small>${small}</small>`}${more.length ? `<div class="more">${more.map(d => `<button type="button" tabindex="-1" data-do="${d}">${LABEL[d]()}</button>`).join('')}</div>` : ''}`;
 }
-let hintText = '', hudText = '';
+let hintText = '', hudText = '', noteText = '';
 
 export const screens = {
   title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes.'),
@@ -39,8 +39,16 @@ export const screens = {
     el('right').textContent = [isMuted() ? 'Muted' : '', s ? clockText(s.tick) : ''].filter(Boolean).join('  ');
     if (!s) return;
     const size = familySize(s.level, s.spot), first = s.family - size;
-    el('left').innerHTML = Array.from({ length: size }, (_, i) => `<span class="life" style="background:${first + i < s.gen ? 'rgba(255,255,255,.16)' : FAMILY_CSS[(first + i) % FAMILY_CSS.length]}"></span>`).join('');
+    el('left').innerHTML = Array.from({ length: size }, (_, i) => `<span class="life${first + i < s.gen ? ' gone' : ''}" style="background-color:${FAMILY_CSS[(first + i) % FAMILY_CSS.length]}"></span>`).join('') + `<span class="count">${s.family - s.gen} left</span>`;
     el('left').setAttribute('aria-label', `${s.family - s.gen} of the family left`);
+  },
+  /** A bubble pointing at the family count. */
+  note: (text: string) => {
+    if (text === noteText) return;
+    noteText = text;
+    el('note').hidden = !text;
+    el('note').textContent = text;
+    document.body.classList.toggle('noting', !!text);
   },
   hint: (words: string) => {
     const text = forTouch(words);
