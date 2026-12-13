@@ -1,4 +1,4 @@
-import { BALL, chain, cone, glow, hex, mix, move, put, roundBox, scale, tint, turnY, turnZ, type V3 } from './engine';
+import { BALL, chain, cone, glow, hex, move, put, roundBox, scale, tint, turnY, turnZ, type V3 } from './engine';
 
 export const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const FAMILY_CSS = ['#ff5f6d', '#ff9f43', '#ffd23f', '#5fd068', '#22c3b6', '#3fa7f5', '#7a6cf0', '#c56cf0', '#ff7ac0', '#f4f1ea', '#b98a5e', '#8fa3b8'];
@@ -15,7 +15,7 @@ export interface Pose { squash?: number; asleep?: boolean; walk?: number; flame?
 export function person(clock: number, x: number, y: number, z: number, turn: number, col: V3, { squash = 0, asleep = false, walk = 0, flame = false }: Pose = {}): void {
   const wide = 1 + squash * 0.6, base = chain(move(x, y, z), turnY(turn), scale(wide, 1 - squash, wide)), swing = Math.sin(clock * 16) * walk;
   const on = (dx: number, dy: number, dz: number) => chain(base, move(dx, dy, dz));
-  put(BODY, on(0, 0.53 + Math.abs(swing) * 0.05, 0), col, asleep ? { gloss: 0.25, top: tint(col, c => mix(c, 1, 0.5)) } : { gloss: 0.9 });     // a pale top says: stand here
+  put(BODY, on(0, 0.53 + Math.abs(swing) * 0.05, 0), col, { gloss: asleep ? 0.25 : 0.9 });
   put(MOUTH, on(0, 0.4, 0.43), INK, { gloss: 0 });
   const blink = Math.sin(clock * 1.1 + x) > 0.992 ? 0.1 : 1;
   for (const s of [-1, 1]) {
