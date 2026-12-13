@@ -56,3 +56,5 @@ export function saveResult(p: Progress, level: number, behind: number, store: St
 export const saveResume = (p: Progress, resume: Resume | null, store: Storage | null): Progress => save({ ...p, resume }, store);
 export const saveMuted = (p: Progress, muted: boolean, store: Storage | null): Progress => save({ ...p, muted }, store);
 export const isOpen = (p: Progress, level: number): boolean => level === 1 || p.best[level - 1] !== undefined;
+/** Every beacon is lit. */
+export const allDone = (p: Progress, levels: number[]): boolean => levels.every(l => p.best[l] !== undefined);

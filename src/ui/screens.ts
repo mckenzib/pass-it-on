@@ -19,14 +19,14 @@ function panel(title: string, body: string, go = '', small = '', more: Do[] = []
   p.hidden = false;
   p.innerHTML = `<h1>${title}</h1><p>${body}</p>${go && `<button type="button" tabindex="-1" class="go">${go}</button>`}${small && `<small>${small}</small>`}${more.length ? `<div class="more">${more.map(d => `<button type="button" tabindex="-1" data-do="${d}">${LABEL[d]()}</button>`).join('')}</div>` : ''}`;
 }
-let hintText = '', hudText = '', noteText = '';
+let hintText = '', hudText = '', noteText = '', wordsText = '';
 
 export const screens = {
   title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, M mutes.'),
   pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the whole level over. Escape goes to the map.', ['restart', 'map', 'mute']),
-  won: (behind: number, target: number, ticks: number, last: boolean) => panel('Passed on!',
+  won: (behind: number, target: number, ticks: number, last: boolean, ending = false) => panel('Passed on!',
     `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind < target ? 'That’s better than the target!' : behind === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
-    last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.', last ? ['restart'] : ['restart', 'map']),
+    ending ? 'Press space to carry on' : last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.', last ? ['restart'] : ['restart', 'map']),
   broken: (why: string) => panel('Sorry', why),
   hide: () => { el('panel').hidden = true; },
   /** The family and clock, or only the mute sign when there is no game on. */
@@ -41,6 +41,15 @@ export const screens = {
     const size = familySize(s.level, s.spot), first = s.family - size;
     el('left').innerHTML = Array.from({ length: size }, (_, i) => `<span class="life${first + i < s.gen ? ' gone' : ''}" style="background-color:${FAMILY_CSS[(first + i) % FAMILY_CSS.length]}"></span>`).join('') + `<span class="count">${s.family - s.gen} left</span>`;
     el('left').setAttribute('aria-label', `${s.family - s.gen} of the family left`);
+  },
+  /** Big words over the ending, and how to move on. */
+  words: (lines: string[], small: string) => {
+    if (onTouch()) small = small.replace('Press space', 'Tap');
+    const text = [...lines, small].join('|');
+    if (text === wordsText) return;
+    wordsText = text;
+    el('words').innerHTML = lines.map((l, i) => `<p class="${i ? 'big' : ''}">${l}</p>`).join('');
+    el('skip').textContent = small;
   },
   /** A bubble pointing at the family count. */
   note: (text: string) => {

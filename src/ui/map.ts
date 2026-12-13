@@ -1,6 +1,7 @@
 import { onPage } from '../render/engine';
-import { drawMap, islandAt } from '../render/world';
-import { isOpen, type Progress } from '../progress';
+import { islandAt } from '../ending';
+import { drawMap } from '../render/world';
+import { allDone, isOpen, type Progress } from '../progress';
 import { chosenBy, type Spot } from './choose';
 import { onTouch } from './pads';
 import { targetFor } from '../sim/game';
@@ -15,7 +16,7 @@ export class LevelMap {
   private labels: HTMLButtonElement[] = [];
   private progress: Progress = { best: {}, muted: false, resume: null };
   private from: { id: number; x: number; y: number } | null = null;
-  constructor(private levels: Level[], private onPlay: () => void) {
+  constructor(private levels: Level[], private onPlay: () => void, private onEnding: () => void) {
     // Taps and swipes on the picture itself. Labels and the card sit on top and have their own buttons.
     const view = document.getElementById('view')!;
     view.addEventListener('pointerdown', e => { if (!this.root.hidden) this.from ??= { id: e.pointerId, x: e.clientX, y: e.clientY }; });
@@ -65,8 +66,9 @@ export class LevelMap {
     const card = document.createElement('div');
     card.id = 'card';
     card.setAttribute('role', 'status');
-    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}</p><div class="pick"><button type="button" tabindex="-1" data-way="-1" aria-label="Level before"${chosen === 0 ? ' disabled' : ''}>‹</button><h2>${level.id}. ${level.name}</h2><button type="button" tabindex="-1" data-way="1" aria-label="Next level"${chosen === levels.length - 1 ? ' disabled' : ''}>›</button></div><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} stayed behind`} · Target: ${targetFor(level)}${from ? `<br>You got to checkpoint ${from} of ${level.spots.length - 1}` : ''}`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${from ? (onTouch() ? 'Carry on' : 'Press space to carry on') : onTouch() ? 'Play' : 'Press space to play'}</button>` : '<button type="button" tabindex="-1" class="go" disabled>Locked</button>'}`;
+    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}</p><div class="pick"><button type="button" tabindex="-1" data-way="-1" aria-label="Level before"${chosen === 0 ? ' disabled' : ''}>‹</button><h2>${level.id}. ${level.name}</h2><button type="button" tabindex="-1" data-way="1" aria-label="Next level"${chosen === levels.length - 1 ? ' disabled' : ''}>›</button></div><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} stayed behind`} · Target: ${targetFor(level)}${from ? `<br>You got to checkpoint ${from} of ${level.spots.length - 1}` : ''}`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${from ? (onTouch() ? 'Carry on' : 'Press space to carry on') : onTouch() ? 'Play' : 'Press space to play'}</button>` : '<button type="button" tabindex="-1" class="go" disabled>Locked</button>'}${chosen === levels.length - 1 && allDone(progress, levels.map(l => l.id)) ? '<button type="button" tabindex="-1" class="again">Watch the ending</button>' : ''}`;
     card.querySelectorAll<HTMLElement>('[data-way]').forEach(b => b.addEventListener('click', () => this.choose(chosen + Number(b.dataset.way))));
+    card.querySelector('.again')?.addEventListener('click', this.onEnding);
     card.querySelector('.go')?.addEventListener('click', this.onPlay);
     this.root.replaceChildren(...this.labels, card);
   }

@@ -1,8 +1,10 @@
-import { isMuted, play, setMuted, wakeAudio } from './audio';
+import { chime, isMuted, play, setMuted, wakeAudio } from './audio';
+import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { browserStore, loadProgress, saveMuted, saveResult, saveResume } from './progress';
+import { allDone, browserStore, loadProgress, saveMuted, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
+import { drawEnding, tickEnding } from './render/ending';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
 import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
@@ -14,7 +16,7 @@ import { screens, type Do } from './ui/screens';
 const TICK = 1 / 60, MAX_CATCH_UP = 0.1;
 const RETRY_TICKS = 26;            // after the last of a family, the next sets out within half a second
 const PARTY_TICKS = 156;           // time to enjoy the beacon before the result
-type Mode = 'title' | 'map' | 'play' | 'paused' | 'result';
+type Mode = 'title' | 'map' | 'play' | 'paused' | 'result' | 'ending';
 
 const store = browserStore(), keyboard = new Keyboard();
 let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, targetFor(l)])));
@@ -24,7 +26,7 @@ let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), cloc
 let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
 
-const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); });
+const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); }, () => { wakeAudio(); openEnding(); });
 let showAgain = (): void => {};     // the panel on show, in case the controls in use change
 const pads = new Pads(() => { if (mode !== 'play' && mode !== 'map') showAgain(); map.refresh(); });
 setMuted(progress.muted);
@@ -34,6 +36,7 @@ function enter(next: Mode): void {
   keyboard.clear();                // the key that brought us here is not a jump
   if (next === 'play') pads.pad.letGoOfButtons(); else pads.pad.clear();
   if (next !== 'map') map.hide();
+  if (next !== 'ending') screens.words([], '');
   screens.hide();
 }
 /** Plays a level: from the checkpoint last reached, or from the top if `fresh` or there is none. */
@@ -55,6 +58,24 @@ function openMap(chosen?: number): void {
   enter('map');
   map.show(progress, chosen);
 }
+const finished = (): boolean => allDone(progress, LEVELS.map(l => l.id));
+const WORLDS = LEVELS.map(l => l.world ?? 'water');
+let endTick = 0;
+function openEnding(): void {
+  resetView();
+  endTick = 0;
+  enter('ending');
+}
+function tickEnd(): void {
+  if (endTick < total) endTick++;
+  tickEnding(endTick, WORLDS, islandAt);
+  WORLDS.forEach((_, i) => { if (endTick === litAt(i)) chime(WORLDS.length - 1 - i); });
+  if (endTick === FINALE) play({ type: 'won', ...islandAt(0) });
+}
+/** The first press jumps to the party, so nobody misses the last words by accident. The next goes to the map. */
+function skipEnding(): void {
+  if (endTick < FINALE - 1) { endTick = FINALE - 1; resetView(); } else openMap();
+}
 function pause(): void {
   if (mode !== 'play' || game.status !== 'play') return;
   enter('paused');
@@ -65,7 +86,8 @@ function confirm(): void {
   if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
-  else if (mode === 'result') { if (current + 1 < LEVELS.length) start(current + 1); else openMap(current); }
+  else if (mode === 'result') { if (current + 1 < LEVELS.length) start(current + 1); else if (finished()) openEnding(); else openMap(current); }
+  else if (mode === 'ending') skipEnding();
 }
 
 function hintFor(s: State): string {
@@ -102,7 +124,7 @@ function tick(): void {
   if (game.status === 'won') {
     enter('result');
     const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1;
-    (showAgain = () => screens.won(behind, target, ticks, last))();
+    (showAgain = () => screens.won(behind, target, ticks, last, last && finished()))();
   } else {
     game = carryOn(game);
     resetView();
@@ -118,10 +140,11 @@ function frame(now: number): void {
   for (; owed >= TICK; owed -= TICK) {
     if (mode === 'paused') continue;
     clock += TICK;
-    if (mode === 'play') tick(); else if (mode === 'result') tickView(game, []);
+    if (mode === 'play') tick(); else if (mode === 'result') tickView(game, []); else if (mode === 'ending') tickEnd();
   }
-  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else drawGame(game, clock);
-  screens.hud(mode === 'title' || mode === 'map' ? null : game);
+  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else if (mode === 'ending') drawEnding(endTick, clock, WORLDS); else drawGame(game, clock);
+  screens.hud(mode === 'title' || mode === 'map' || mode === 'ending' ? null : game);
+  if (mode === 'ending') screens.words(showing(endTick, endingTotal(progress.best)), endTick < FINALE ? 'Press space to skip' : endTick > FINALE + 300 ? 'Press space for the map' : '');
   screens.note(mode === 'play' ? familyNote(game) : '');
   screens.hint(mode === 'play' ? hintFor(game) : '');
   pads.draw(mode === 'play' && game.status === 'play');
@@ -133,7 +156,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
 } else {
   const mute = () => { setMuted(!isMuted()); progress = saveMuted(progress, isMuted(), store); };
   const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
-  const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title') openMap(); };
+  const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
     pause, confirm, mute, restart, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
@@ -145,6 +168,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     wakeAudio();
     if (what === 'mute') { mute(); showAgain(); } else if (what === 'restart') restart(); else back();
   });
+  document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending') confirm(); });
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -156,5 +180,6 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
 if (import.meta.env.DEV) {
   const wanted = LEVELS.findIndex(l => l.id === Number(new URLSearchParams(location.search).get('level')));   // ?level=9 goes straight to it
   if (wanted >= 0) start(wanted);
-  Object.assign(window, { debug: { start, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
+  if (location.search === '?ending') openEnding();
+  Object.assign(window, { debug: { start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }

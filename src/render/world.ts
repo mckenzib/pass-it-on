@@ -3,6 +3,7 @@ import { solidsOf } from '../sim/game';
 import { BALL_RADIUS, WARNING_TICKS } from '../sim/cannons';
 import { CRACK_TICKS, holds, windNow, windSoon } from '../sim/ice';
 import { jetLength, jetNow, jetSoon, tideLevel } from '../sim/fire';
+import { islandAt } from '../ending';
 import { ferryBox } from '../sim/movers';
 import { below } from '../sim/physics';
 import type { Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
@@ -10,23 +11,24 @@ import { BALL, camera, chain, cone, FLOOR, glow, hex, mix, move, norm, puff, put
 import { calm, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
 
 /** Twelve colours, round and round. */
-const colourOf = (gen: number): V3 => FAMILY[gen % FAMILY.length];
+export const colourOf = (gen: number): V3 => FAMILY[gen % FAMILY.length];
 const PARTY = 10;
-const SEA = -1.2, SPEED = 6.5;
-const MORNING: Look = { top: hex('#2f8fe0'), low: hex('#bfe9f5'), fog: hex('#a9dcef'), light: [1.4, 1.22, 0.98], ambient: 0.5, sun: norm([-0.55, 0.85, 0.5]), haze: 0.0075, gloss: 0.55 };
+export const SEA = -1.2;
+const SPEED = 6.5;
+export const MORNING: Look = { top: hex('#2f8fe0'), low: hex('#bfe9f5'), fog: hex('#a9dcef'), light: [1.4, 1.22, 0.98], ambient: 0.5, sun: norm([-0.55, 0.85, 0.5]), haze: 0.0075, gloss: 0.55 };
 const COLD: Look = { top: hex('#5b93d6'), low: hex('#e6f1fb'), fog: hex('#d3e5f4'), light: [1.18, 1.14, 1.12], ambient: 0.62, sun: norm([-0.55, 0.8, 0.5]), haze: 0.0095, gloss: 0.55 };
 const COLD_EVENING: Look = { ...COLD, top: hex('#5a6cc4'), low: hex('#f6d9e4'), fog: hex('#dcd3ea'), light: [1.3, 1.04, 0.98] };
 const HOT: Look = { top: hex('#5d4596'), low: hex('#ffbe8a'), fog: hex('#f0a07c'), light: [1.42, 1.1, 0.9], ambient: 0.6, sun: norm([-0.55, 0.8, 0.5]), haze: 0.0085, gloss: 0.4 };
 const HOT_EVENING: Look = { ...HOT, top: hex('#43307e'), low: hex('#ff946b'), fog: hex('#d97762'), light: [1.4, 0.98, 0.86] };
-const HOT_NIGHT: Look = { ...HOT, top: hex('#1d1a4c'), low: hex('#c4536a'), fog: hex('#8a4462'), light: [1.2, 0.95, 1], ambient: 0.75 };
+export const HOT_NIGHT: Look = { ...HOT, top: hex('#1d1a4c'), low: hex('#c4536a'), fog: hex('#8a4462'), light: [1.2, 0.95, 1], ambient: 0.75 };
 const lookOf = (l: Level): Look => (l.world === 'lava' ? (l.time === 'night' ? HOT_NIGHT : l.time === 'sunset' ? HOT_EVENING : HOT) : l.world !== 'ice' ? MORNING : l.time === 'morning' ? COLD : COLD_EVENING);
-const SEAS: Record<World, [V3, V3]> = { water: [hex('#0f7fb5'), hex('#1fb5c9')], ice: [hex('#174f86'), hex('#3d8fb8')], lava: [hex('#6e1c1c'), hex('#ff5a14')] };
+export const SEAS: Record<World, [V3, V3]> = { water: [hex('#0f7fb5'), hex('#1fb5c9')], ice: [hex('#174f86'), hex('#3d8fb8')], lava: [hex('#6e1c1c'), hex('#ff5a14')] };
 /** The sea all round, whatever it is made of. */
 const sea = (w: World, z: number): void => put(FLOOR, chain(move(0, SEA, z - 60), scale(220, 1, 190)), SEAS[w][0], { top: SEAS[w][1], sea: true, emit: w === 'lava' ? 1 : 0, noShadow: true });
 const SNOW = hex('#f6faff'), FROST = hex('#9db9ea'), ICE = hex('#7fd2f5'), PINE = hex('#2c8a7c');
 const ROCK = hex('#4a3a52'), ASH = hex('#6f6280'), SMOKE = hex('#6d5a72'), CORE = hex('#ffe08a'), COAL = hex('#2b2230');
 const SAND = hex('#f7e3b8'), MINT = hex('#6fdba0'), BLUE = hex('#69c3f0'), CORAL = hex('#ff5f7a');
-const GROUND: Record<World, { side: V3; cap: V3; shut: V3 }> = { water: { side: SAND, cap: MINT, shut: hex('#a9b4c4') }, ice: { side: FROST, cap: SNOW, shut: hex('#cfdae8') }, lava: { side: ROCK, cap: ASH, shut: hex('#6f6675') } };
+export const GROUND: Record<World, { side: V3; cap: V3; shut: V3 }> = { water: { side: SAND, cap: MINT, shut: hex('#a9b4c4') }, ice: { side: FROST, cap: SNOW, shut: hex('#cfdae8') }, lava: { side: ROCK, cap: ASH, shut: hex('#6f6675') } };
 // Each button matches its gate: the first is red and gold, as the hints say.
 const PAIRS: { button: V3; gate: V3 }[] = [{ button: hex('#ff4d5e'), gate: GOLD }, { button: hex('#3f8cff'), gate: hex('#58b4ff') }, { button: hex('#9a4df0'), gate: hex('#c58cff') },
   { button: hex('#1f9e5a'), gate: hex('#7fd88f') }, { button: hex('#ff8a1f'), gate: hex('#ffb36b') }];
@@ -97,18 +99,22 @@ let squash = 0, pop = 0, turn = 0, wonTicks = 0, snap = true;
 /** Call when a level starts, so the camera jumps there and old sparks are gone. */
 export function resetView(): void { bits = []; squash = 0; pop = 0; turn = 0; wonTicks = 0; snap = true; }
 
-function spray(at: Vec3, n: number, cols: V3[], speed: number, up: number, size: number): void {
+export function spray(at: Vec3, n: number, cols: V3[], speed: number, up: number, size: number): void {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 7, s = Math.random() * speed;
     bits.push({ x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * s, vy: Math.random() * up, vz: Math.sin(a) * s, life: 1, size: size * (0.5 + Math.random()), col: cols[i % cols.length] });
   }
 }
 
+export function moveBits(): void {
+  for (const b of bits) { b.x += b.vx / 60; b.y += b.vy / 60; b.z += b.vz / 60; b.vy -= 0.15; b.life -= 0.02; }
+  bits = bits.filter(b => b.life > 0);
+}
+
 /** Once per game tick, with that tick's events. */
 export function tickView(s: State, events: GameEvent[]): void {
   squash *= 0.86; pop *= 0.88;
-  for (const b of bits) { b.x += b.vx / 60; b.y += b.vy / 60; b.z += b.vz / 60; b.vy -= 0.15; b.life -= 0.02; }
-  bits = bits.filter(b => b.life > 0);
+  moveBits();
   const lava = s.level.world === 'lava', chips = lava ? [ROCK, ASH, FIRE] : [WHITE, ICE];
   const left = colourOf(Math.max(0, s.gen - 1));
   for (const e of events) switch (e.type) {
@@ -180,7 +186,7 @@ function thinIce(s: State, stage: Stage): void {
     for (const [cx, cz, a, len] of CRACKS.slice(0, n)) put(CRACK, chain(move(x + shake + cx * half, f.y1 - gone * 0.06 + 0.012, z + cz * half), turnY(a), scale(len, 1, 1)), lava ? FIRE : gone ? hex('#2f6fae') : WHITE, { noShadow: true, emit: lava ? 1 : 0 });
   });
 }
-const mixed = (a: V3, b: V3, t: number): V3 => a.map((v, i) => mix(v, b[i], t)) as V3;
+export const mixed = (a: V3, b: V3, t: number): V3 => a.map((v, i) => mix(v, b[i], t)) as V3;
 
 /** Vents and flame throwers: smoking before they light, and stopped short by whoever is in the way. */
 function flames(s: State, clock: number, q: Vec3): void {
@@ -216,7 +222,7 @@ function flames(s: State, clock: number, q: Vec3): void {
   });
 }
 /** Sparks drifting up off the lava. */
-function embers(clock: number, q: Vec3): void {
+export function embers(clock: number, q: Vec3): void {
   for (let i = 0; i < 70; i++) {
     const t = clock * (calm ? 0.2 : 0.8), u = (i * 0.618 + t * (0.1 + (i % 4) * 0.03)) % 1, z = (((i * 0.7549 * 34 - q.z) % 34) + 34) % 34;
     puff(q.x * 0.7 + ((i * 0.5698) % 1) * 34 - 17 + Math.sin(t + i) * 0.6, SEA + u * 12, q.z + 6 - z, 0.04 + (i % 3) * 0.015, i % 3 ? FIRE : GOLD, Math.min(1, (1 - u) * 2) * 0.9);
@@ -248,7 +254,7 @@ function volcano(x: number, y: number, z: number, r: number, clock: number): voi
   glow(x, y + r * 1.5, z, r * 1.6, FIRE, 0.5);
   for (let k = 0; k < 5; k++) { const u = (k / 5 + clock * (calm ? 0.01 : 0.05)) % 1; puff(x + u * 1.6, y + r * 1.5 + u * 5, z, 0.4 + u * 0.9, SMOKE, 0.5 * (1 - u)); }
 }
-const PUFFS = [[0, 0, 1.1], [-1, -0.2, 0.8], [1, -0.25, 0.75], [0.45, 0.35, 0.8], [-0.5, 0.25, 0.7]];
+export const PUFFS = [[0, 0, 1.1], [-1, -0.2, 0.8], [1, -0.25, 0.75], [0.45, 0.35, 0.8], [-0.5, 0.25, 0.7]];
 function scenery(s: State, clock: number, q: Vec3): void {
   const { level } = s, stage = stageFor(level), world = level.world ?? 'water', ground = GROUND[world];
   seeThrough([...stage.blocks, ...stage.gates.map(g => g.block)], q);
@@ -358,15 +364,15 @@ function focus(s: State): Vec3 {
   return s.bodies[s.bodies.length - 1] ?? s.level.spots[s.spot];
 }
 
-function aim(eye: V3, at: V3): void {
+export function aim(eye: V3, at: V3): void {
   const k = snap ? 1 : 0.09;
   snap = false;
   for (let i = 0; i < 3; i++) { camera.eye[i] = mix(camera.eye[i], eye[i], k); camera.at[i] = mix(camera.at[i], at[i], k); }
 }
-const drawBits = (): void => { for (const b of bits) puff(b.x, b.y, b.z, b.size * Math.min(1, b.life * 2), b.col); };
+export const drawBits = (): void => { for (const b of bits) puff(b.x, b.y, b.z, b.size * Math.min(1, b.life * 2), b.col); };
 
 /** Tall, narrow screens see less to each side, so the camera stands further off. */
-const stepBack = (by: number) => (innerWidth < innerHeight * 0.7 ? by : 1);
+export const stepBack = (by: number) => (innerWidth < innerHeight * 0.7 ? by : 1);
 
 export function drawGame(s: State, clock: number): void {
   const q = focus(s), b = s.level.beacon;
@@ -391,11 +397,25 @@ export function drawTitle(s: State, clock: number): void {
 }
 
 // ---- The map: a chain of small islands ----
-export const islandAt = (i: number): Vec3 => ({ x: i % 2 ? 4.2 : -4.2, y: 1, z: -i * 8 });
 let walker: Vec3 | null = null;
 const GREY = hex('#a9b4c4'), DARK = hex('#8793a8');
 
-export function drawMap(islands: { open: boolean; done: boolean; world: World }[], chosen: number, clock: number): void {
+export interface Isle { open: boolean; done: boolean; world: World }
+/** The chain of islands, each with its beacon, and dots leading to the next. */
+export function isles(islands: Isle[], clock: number): void {
+  islands.forEach(({ open, done, world }, i) => {
+    const at = islandAt(i), ground = GROUND[world];
+    put(ISLE, chain(move(at.x, SEA - 0.4, at.z), scale(2.9, at.y - SEA + 0.4, 2.9)), open ? ground.side : DARK, { top: open ? ground.cap : ground.shut });
+    if (open || world !== 'water') grow(world, clock, at.x + (i % 2 ? 1.6 : -1.6), at.y, at.z - 0.5, 0.75);
+    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done ? GOLD : open ? WHITE : GREY, { gloss: 1 });
+    if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, 0.8);
+    if (i === 0) return;
+    const from = islandAt(i - 1);
+    for (let k = 0; k < 4; k++) { const u = 0.35 + k * 0.1; put(BALL, chain(move(mix(from.x, at.x, u), SEA + 0.1, mix(from.z, at.z, u)), scale(0.42, 0.16, 0.42)), open ? GOLD : GREY, { emit: open ? 0.5 : 0 }); }
+  });
+}
+
+export function drawMap(islands: Isle[], chosen: number, clock: number): void {
   const to = islandAt(chosen);
   if (snap || !walker) walker = { ...to };
   for (const k of ['x', 'y', 'z'] as const) walker[k] = mix(walker[k], to[k], 0.14);
@@ -407,15 +427,15 @@ export function drawMap(islands: { open: boolean; done: boolean; world: World }[
     const x = (i % 2 ? 1 : -1) * (17 + cycle(i, 7) % 14), s = 2.2;
     put(BALL, chain(move(x + dx * s, 3 + cycle(i, 5) % 6 + dy * s, 4 - i * 8), scale(r * s * 1.5, r * s * 1.15, r * s * 1.2)), cloud(here), { gloss: 0, emit: 0.22, noShadow: true });
   }
-  islands.forEach(({ open, done, world }, i) => {
-    const at = islandAt(i), ground = GROUND[world];
-    put(ISLE, chain(move(at.x, SEA - 0.4, at.z), scale(2.9, at.y - SEA + 0.4, 2.9)), open ? ground.side : DARK, { top: open ? ground.cap : ground.shut });
-    if (open || world !== 'water') grow(world, clock, at.x + (i % 2 ? 1.6 : -1.6), at.y, at.z - 0.5, 0.75);
-    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done ? GOLD : open ? WHITE : GREY, { gloss: 1 });
-    if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, 0.8);
-    if (i === 0) return;
-    const from = islandAt(i - 1);
-    for (let k = 0; k < 4; k++) { const u = 0.35 + k * 0.1; put(BALL, chain(move(mix(from.x, at.x, u), SEA + 0.1, mix(from.z, at.z, u)), scale(0.42, 0.16, 0.42)), open ? GOLD : GREY, { emit: open ? 0.5 : 0 }); }
+  isles(islands, clock);
+  // Once every beacon is lit, the family lives here.
+  if (islands.every(i => i.done)) islands.forEach((_, i) => {
+    if (Math.abs(i - chosen) > 5) return;
+    const at = islandAt(i);
+    for (const s of [-1, 1]) {
+      const n = i * 2 + (s > 0 ? 1 : 0), t = calm ? n : clock * 0.5 + n * 1.7, up = calm ? 0 : Math.max(0, Math.sin(clock * 5 + n * 2.1)) * (Math.sin(clock * 0.4 + n) > 0.3 ? 0.4 : 0);
+      person(clock, at.x + s * 1.75 + Math.sin(t) * 0.25, at.y + up, at.z + 0.75 + Math.cos(t) * 0.4, Math.sin(t) * 0.5, FAMILY[(n + 1) % FAMILY.length], { walk: up ? 0 : 0.3 });
+    }
   });
   person(clock, walker.x, walker.y + hop, walker.z + 0.7, 0, FAMILY[0], { flame: true });
   if (here === 'ice') snowfall(clock, { x: to.x * 0.5, y: 0, z: to.z + 6 }); else if (here === 'lava') embers(clock, { x: to.x * 0.5, y: 0, z: to.z + 6 });

@@ -5,6 +5,11 @@ import { Pace } from './pace';
 
 export type V3 = [number, number, number];
 export type Mat = Float32Array;
+/** Part way from one sky and light to another. */
+export function blend(a: Look, b: Look, t: number): Look {
+  const v = (x: V3, y: V3) => x.map((n, i) => mix(n, y[i], t)) as V3;
+  return { top: v(a.top, b.top), low: v(a.low, b.low), fog: v(a.fog, b.fog), light: v(a.light, b.light), sun: norm(v(a.sun, b.sun)), ambient: mix(a.ambient, b.ambient, t), haze: mix(a.haze, b.haze, t), gloss: mix(a.gloss, b.gloss, t) };
+}
 export interface Look { top: V3; low: V3; fog: V3; light: V3; ambient: number; sun: V3; haze: number; gloss: number }
 
 export const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
@@ -120,10 +125,11 @@ float shade(vec3 n){ vec4 a=LP*vec4(w+n*.05,1.); vec3 c=a.xyz*.5+.5; if(any(less
   return s/25.; }
 void main(){
   vec3 n=normalize(wn), v=normalize(eye-w); float d=distance(eye,w), fg=1.-exp(-pow(d*fogD,2.));
-  if(sea && emit>.5){                                     // lava: bright melt with dark crusts drifting on it
+  if(sea && emit>.5){                                     // lava: bright melt with dark crusts drifting on it. It is hottest at emit 1, and cold rock at .5
     vec2 q=abs(n.y)>.5?w.xz*.5:vec2((w.x+w.z)*.5,w.y*.3+time*.35); for(int i=0;i<4;i++) q+=.6*sin(q.yx*1.6+time*.16+float(i)*1.9);
     float k=.5+.5*sin(q.x*1.5)*cos(q.y*1.4), pulse=.92+.08*sin(time*1.3+q.x);
     vec3 c=mix(mix(vec3(1.5,.62,.1),top,smoothstep(.0,.26,k))*pulse,col,smoothstep(.45,.8,k)*.9);
+    c=mix(mix(vec3(.05,.04,.06),vec3(.09,.075,.1),k),c,smoothstep(.5,1.,emit));
     o=vec4(film(mix(c,fogC,fg*.8)),1); return; }
   if(sea){
     vec2 q=w.xz, r=vec2(0); for(int i=0;i<5;i++){ float f=.35*pow(1.7,float(i)); vec2 k=vec2(cos(float(i)*2.1+.4),sin(float(i)*2.1+.4)); r+=k*cos(dot(q,k)*f+time*(.8+float(i)*.3))*.07; }

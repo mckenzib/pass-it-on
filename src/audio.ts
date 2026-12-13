@@ -37,6 +37,11 @@ function beep(from: number, length: number, type: OscillatorType, volume: number
   o.start(t);
   o.stop(t + length);
 }
+/** A soft bell, a step higher each time: one for each beacon in the ending. */
+export function chime(n: number): void {
+  const f = 262 * 2 ** ([0, 2, 4, 7, 9][n % 5] / 12 + Math.floor(n / 5));
+  beep(f, 1.1, 'sine', 0.09); beep(f * 2, 0.7, 'sine', 0.035); beep(f * 3, 0.35, 'triangle', 0.012);
+}
 const tune = (...notes: number[]): void => notes.forEach((f, i) => beep(f, 0.22, 'triangle', 0.07, 0, i * 0.09));
 
 export function play(e: GameEvent, world: World = 'water'): void {
