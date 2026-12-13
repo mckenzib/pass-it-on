@@ -1,6 +1,11 @@
 import type { Input } from './sim/types';
 
-export interface KeyboardCommands { pause(): void; togglePause(): void; mute(): void; restart(): void; confirm(): void }
+export interface KeyboardCommands {
+  pause(): void; togglePause(): void; mute(): void; restart(): void; confirm(): void;
+  /** On the map: the next level (1) or the one before (-1). */
+  choose(way: 1 | -1): void;
+  back(): void;
+}
 
 const LEFT = ['ArrowLeft', 'KeyA'], RIGHT = ['ArrowRight', 'KeyD'];
 const AWAY = ['ArrowUp', 'KeyW'], TOWARD = ['ArrowDown', 'KeyS'];
@@ -53,10 +58,13 @@ export class Keyboard {
       case 'KeyM': on.mute(); return;
       case 'KeyR': on.restart(); return;
       case 'Enter': on.confirm(); return;
+      case 'Escape': on.back(); return;
     }
     this.keys.add(e.code);
     if (JUMP.includes(e.code)) this.tappedJump = true;
     if (STEP.includes(e.code)) this.tappedStep = true;
     if (e.code === 'Space') on.confirm();
+    if (RIGHT.includes(e.code) || AWAY.includes(e.code)) on.choose(1);
+    if (LEFT.includes(e.code) || TOWARD.includes(e.code)) on.choose(-1);
   }
 }

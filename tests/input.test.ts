@@ -5,7 +5,7 @@ interface Mods { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKe
 
 let target: EventTarget;
 let kb: Keyboard;
-const on = { pause: vi.fn(), togglePause: vi.fn(), mute: vi.fn(), restart: vi.fn(), confirm: vi.fn() };
+const on = { pause: vi.fn(), togglePause: vi.fn(), mute: vi.fn(), restart: vi.fn(), confirm: vi.fn(), choose: vi.fn(), back: vi.fn() };
 
 function fire(type: 'keydown' | 'keyup', code: string, mods: Mods = {}): Event {
   const e = Object.assign(new Event(type, { cancelable: true }), { code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false }, mods);
@@ -107,6 +107,13 @@ describe('commands', () => {
     expect(on.mute).toHaveBeenCalledTimes(1);
     expect(on.restart).toHaveBeenCalledTimes(1);
     expect(on.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  test('arrows and letters also step through the map, once per press, and Escape goes back', () => {
+    down('ArrowRight'); down('ArrowRight', { repeat: true }); down('KeyW'); down('ArrowLeft'); down('KeyS');
+    expect(on.choose.mock.calls).toEqual([[1], [1], [-1], [-1]]);
+    down('Escape');
+    expect(on.back).toHaveBeenCalledTimes(1);
   });
 
   test('holding a command key does not repeat it', () => {

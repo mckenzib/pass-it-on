@@ -219,3 +219,33 @@ export function drawTitle(s: State, clock: number): void {
   for (const [dx, dz, c] of [[-1.5, -1.8, 2], [1.6, -1.6, 5], [2.9, -2.4, 7], [-2.9, -2.6, 8]]) person(clock, at.x + dx, at.y, at.z + dz, -dx * 0.1, FAMILY[c]);
   render(MORNING, [at.x, at.y, at.z - 9], clock);
 }
+
+// ---- The map: a chain of small islands ----
+export const islandAt = (i: number): Vec3 => ({ x: i % 2 ? 4.2 : -4.2, y: 1, z: -i * 8 });
+let walker: Vec3 | null = null;
+const GREY = hex('#a9b4c4'), DARK = hex('#8793a8');
+
+export function drawMap(islands: { open: boolean; done: boolean }[], chosen: number, clock: number): void {
+  const to = islandAt(chosen);
+  if (snap || !walker) walker = { ...to };
+  for (const k of ['x', 'y', 'z'] as const) walker[k] = mix(walker[k], to[k], 0.14);
+  const left = Math.hypot(to.x - walker.x, to.z - walker.z), hop = calm ? 0 : Math.abs(Math.sin(left * 0.7)) * 0.9;
+  aim([to.x * 0.35, 9.5, to.z + 13.5], [to.x * 0.35, -0.6, to.z - 1.2]);
+  put(FLOOR, chain(move(0, SEA, to.z - 60), scale(220, 1, 190)), hex('#0f7fb5'), { top: hex('#1fb5c9'), sea: true, noShadow: true });
+  for (let i = 0; i < 12; i++) for (const [dx, dy, r] of PUFFS) {
+    const x = (i % 2 ? 1 : -1) * (17 + cycle(i, 7) % 14), s = 2.2;
+    put(BALL, chain(move(x + dx * s, 3 + cycle(i, 5) % 6 + dy * s, 4 - i * 8), scale(r * s * 1.5, r * s * 1.15, r * s * 1.2)), WHITE, { gloss: 0, emit: 0.22, noShadow: true });
+  }
+  islands.forEach(({ open, done }, i) => {
+    const at = islandAt(i);
+    put(ISLE, chain(move(at.x, SEA - 0.4, at.z), scale(2.9, at.y - SEA + 0.4, 2.9)), open ? SAND : DARK, { top: open ? MINT : GREY });
+    if (open) tree(clock, at.x + (i % 2 ? 1.6 : -1.6), at.y, at.z - 0.5, 0.75);
+    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done ? GOLD : open ? WHITE : GREY, { gloss: 1 });
+    if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, 0.8);
+    if (i === 0) return;
+    const from = islandAt(i - 1);
+    for (let k = 0; k < 4; k++) { const u = 0.35 + k * 0.1; put(BALL, chain(move(mix(from.x, at.x, u), SEA + 0.1, mix(from.z, at.z, u)), scale(0.42, 0.16, 0.42)), open ? GOLD : GREY, { emit: open ? 0.5 : 0 }); }
+  });
+  person(clock, walker.x, walker.y + hop, walker.z + 0.7, 0, FAMILY[0], { flame: true });
+  render(MORNING, [to.x, to.y, to.z - 5], clock);
+}

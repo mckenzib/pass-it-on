@@ -19,6 +19,14 @@
   #panel p { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.45; max-width: 560px; text-wrap: balance; text-shadow: 0 1px 8px rgba(20,24,60,.7); }
   #panel .go { margin-top: 12px; border: 0; font: inherit; font-weight: 900; cursor: pointer; background: #ffd65a; color: #43260a; border-radius: 99px; padding: 15px 34px; font-size: 22px; }
   #panel .go:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  #map .isle { position: fixed; left: 0; top: 0; border: 0; border-radius: 16px; padding: 7px 15px; font: inherit; font-weight: 800; font-size: 17px; white-space: nowrap; cursor: pointer; background: rgba(20,24,60,.62); color: #fff; }
+  #map .isle.locked { background: rgba(60,68,92,.6); color: #dfe5ee; }
+  #card { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(460px, calc(100% - 40px)); background: rgba(20,24,60,.82); border-radius: 24px; padding: 18px 24px 20px; text-align: center; }
+  #card h2 { margin: 0 0 4px; font-size: 28px; font-weight: 900; }
+  #card p { margin: 0 0 14px; font-size: 18px; font-weight: 700; }
+  #card p:last-child { margin-bottom: 0; }
+  #card .go { border: 0; font: inherit; font-weight: 900; cursor: pointer; background: #ffd65a; color: #43260a; border-radius: 99px; padding: 12px 28px; font-size: 19px; }
   #panel small { font-size: 16px; font-weight: 700; text-shadow: 0 1px 8px rgba(20,24,60,.8); }
 </style>
 </head>
@@ -26,6 +34,7 @@
 <canvas id="view" role="img" aria-label="Pass It On, a 3D platform game"></canvas>
 <div id="top"><div class="chip" id="left"></div><div class="chip" id="right"></div></div>
 <div id="hint" role="status"></div>
+<div id="map" hidden></div>
 <div id="panel" hidden></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
