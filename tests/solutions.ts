@@ -56,11 +56,15 @@ function wade(p: Pilot, tide: number, start: number, end: number, count: number,
     if (k < count) { p.go(x, last - 10.5, leap()); p.stay(x, last - 10.5); } else p.go(x, end - 1.2, leap(q => q.z < end + 1.6 && q.z > end + 0.2));
   }
 }
+/** Goes over a body that plugs a wall of fire, and on to z `to`. */
+function over(p: Pilot, b: { x: number; y: number; z: number }, to: number): void {
+  p.go(b.x, b.z + 1.2).go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(b.x, to, { jumpAt: q => q.z > b.z - 0.6 });
+}
 /** Walks into a wall of fire, then the next goes over the body. */
 function plug(p: Pilot, x: number, z: number): void {
   p.go(x, z - 3);
   const b = p.s.bodies[p.s.bodies.length - 1];
-  p.go(b.x, b.z + 1.2).go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(b.x, z - 2, { jumpAt: q => q.z > b.z - 0.6 });
+  over(p, b, z - 2);
 }
 
 /** The fewest bodies I know of for each level. */
@@ -232,57 +236,93 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     p.go(-3, -117).lull(2).go(-2, -126).dash(0, -129).go(0, -133);
   },
   9: p => {
-    cross(p, 0, -4, -12.5, 1);
-    p.go(0, -23);
-    plug(p, 0, -25);
-    const vents = () => p.go(0, -39.5).flameOut(10).go(0, -43).flameOut(17).go(0, -47).flameOut(24).go(0, -51);
-    vents();
-    p.go(0, -53.2, { jumpAt: () => true, stepAt: atTop });
+    cross(p, 0, -4, -18.5, 2);
+    p.go(0, -28);
+    plug(p, 0, -30);
+    const a = p.s.bodies[p.s.bodies.length - 1];
+    p.go(0, -36.5);
     const b = p.s.bodies[p.s.bodies.length - 1];
-    vents().go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(0, -55.4, { jumpAt: q => q.y < 2.8 });
-    wade(p, 0, -59.5, -83.5, 1);
-    climb(p, 0, -90, 2, 8.1);
-    p.go(0, -101);
-  },
-  10: p => {
-    const out = () => hop(p, [-1.5, -6.8], [1.5, -10.9], [-1.5, -15]);
-    out();
-    p.go(-1.5, -25, { jumpAt: from(-16.2) });
-    const a = p.s.bodies[0];
-    p.wait(200);
-    out();
-    p.go(-1.5, a.z, { jumpAt: from(-16.2) }).go(-1.5, -26, { jumpAt: from(a.z) });
-    p.go(-1.5, -38);
-    const b = p.s.bodies[1];
-    p.go(b.x + 1.3, -34).go(b.x + 1.3, -39).flameOut(2).go(0, -46);
-    const toLedge = () => hop(p, [-1.2, -53.1], [1.2, -56.9]);
-    toLedge();
-    p.go(1.2, -58, { jumpAt: () => true, stepAt: atTop });
-    const c = p.s.bodies[2];
-    p.wait(200);
-    toLedge();
-    p.go(1.2, c.z, { jumpAt: q => q.y < c.y + 0.9 }).go(1.2, -60.3, { jumpAt: q => q.y < 2.8 });
-    p.go(-0.8, -65).board('raft').go(-0.8, () => p.s.player!.z).stay(() => -0.8, () => p.s.player!.z);
-    const d = p.s.bodies[3];
-    p.go(0.6, -65).board('raft').go(() => d.x + 1.25, () => d.z, { maxTicks: 60 }).until(() => p.out('raft') > 0.97);
-    p.go(0.6, -87);
-    climb(p, 0, -92, 2, 8.1);
-    p.flameOut(p.s.level.jets!.length - 1).go(0, -105);
-  },
-  11: p => {
-    wade(p, 0, 0, -25, 1);
-    p.go(0, -34);
-    plug(p, 0, -36);
-    cross(p, 0, -41, -49.5, 1);
+    over(p, a, -32);
+    over(p, b, -38.5);
     const first = p.s.bodies.length;
     for (let k = 0; k <= 2; k++) {
-      p.go(0, -55.2).ebb(1);
-      for (const b of p.s.bodies.slice(first)) p.go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 && q.z < b.z + 1.3 });
-      if (k < 2) p.go(0, -65.2, { jumpAt: q => q.z < -64.4, stepAt: q => q.z < -64 && atTop(q) }); else p.go(0, -67.5, { jumpAt: q => q.y < 4.5 });
+      p.go(0, -49.5).flameOut(p.s.level.jets!.findIndex(j => j.z === -51)).go(0, -61.5);
+      for (const o of p.s.bodies.slice(first)) p.go(0, o.z, { jumpAt: q => q.y < o.y + 0.9 });
+      if (k < 2) p.go(0, -63.2, { jumpAt: () => true, stepAt: atTop }); else p.go(0, -65.3, { jumpAt: q => q.y < 5.1 });
     }
-    wade(p, 2, -73, -107, 2);
-    cross(p, 0, -114, -124, 1, 4.8);
-    p.go(0, -135);
+    wade(p, 0, -69.5, -103.5, 2);
+    const last = p.s.level.jets!.length - 1, next = p.s.bodies.length;
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -109).flameOut(last).go(0, -113);
+      for (const o of p.s.bodies.slice(next)) p.go(0, o.z, { jumpAt: q => q.y < o.y + 0.9 });
+      if (k < 2) p.go(0, -114.2, { jumpAt: () => true, stepAt: atTop }); else p.go(0, -116.3, { jumpAt: q => q.y < 10.3 });
+    }
+    p.go(0, -126);
+  },
+  10: p => {
+    const out = () => { p.wait(200); hop(p, [-1.5, -6.8], [1.5, -10.9], [-1.5, -15]); };
+    for (let k = 0; k <= 2; k++) {
+      let last = -16.2;
+      out();
+      for (const o of p.s.bodies) { p.go(-1.5, o.z, { jumpAt: from(last) }); last = o.z; }
+      p.go(-1.5, -31.8, { jumpAt: from(last) });
+    }
+    p.go(-1.5, -44);
+    const b = p.s.bodies[p.s.bodies.length - 1], left = () => p.go(b.x + 1.3, -40).go(b.x + 1.3, -44.5);
+    left().go(1.5, -45).go(1.5, -50);
+    const c = p.s.bodies[p.s.bodies.length - 1];
+    left().go(c.x - 1.3, -46).go(c.x - 1.3, -51).flameOut(4).go(0, -58);
+    const first = p.s.bodies.length;
+    for (let k = 0; k <= 2; k++) {
+      p.wait(200);
+      hop(p, [-1.2, -65.1], [1.2, -68.9]);
+      for (const o of p.s.bodies.slice(first)) p.go(1.2, o.z, { jumpAt: q => q.y < o.y + 0.9 });
+      if (k < 2) p.go(1.2, -70, { jumpAt: () => true, stepAt: atTop }); else p.go(1.2, -72.5, { jumpAt: q => q.y < 5.1 });
+    }
+    p.go(0, -77).board('raft').stay(() => p.s.player!.x, () => p.s.player!.z);
+    const d = p.s.bodies[p.s.bodies.length - 1];
+    p.go(1.2, -77).board('raft').go(() => d.x + 1.25, () => d.z, { maxTicks: 60 }).until(() => d.z < -87);
+    p.go(() => d.x - 1.25, () => d.z).until(() => p.out('raft') > 0.97).go(0, -104.5);
+    climb(p, 0, -109, 2, 10.4);
+    const vents = p.s.level.jets!.findIndex(j => j.z === -114.5), steps = p.s.bodies.slice(-2);
+    p.go(0, -113).flameOut(vents).go(-1, -121);
+    const e = p.s.bodies[p.s.bodies.length - 1];
+    p.go(0, -107);
+    for (const o of steps) p.go(o.x, o.z, { jumpAt: q => q.y < o.y + 0.9 });
+    p.go(0, -110.3, { jumpAt: q => q.y < 10.3 }).go(e.x + 1.3, -113).flameOut(vents).go(e.x + 1.3, -121.5).go(0, -127);
+  },
+  11: p => {
+    wade(p, 0, 0, -34, 2);
+    p.go(0, -43);
+    plug(p, 0, -45);
+    const w = p.s.bodies[p.s.bodies.length - 1], floats: { z: number }[] = [];
+    for (let k = 0; k <= 2; k++) {
+      let last = -50;
+      if (k) over(p, w, -47);
+      p.go(0, -48.5);
+      for (const o of floats) { p.go(0, o.z, { jumpAt: from(last) }); last = o.z; }
+      p.go(0, -65.5, { jumpAt: from(last) });
+      if (k < 2) floats.push(p.s.bodies[p.s.bodies.length - 1]);
+    }
+    const first = p.s.bodies.length;
+    for (let k = 0; k <= 3; k++) {
+      p.go(0, -70.2).ebb(1);
+      for (const b of p.s.bodies.slice(first)) p.go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 && q.z < b.z + 1.3 });
+      if (k < 3) p.go(0, -80.2, { jumpAt: q => q.z < -79.4, stepAt: q => q.z < -79 && atTop(q) }); else p.go(0, -82.5, { jumpAt: q => q.y < 6.4 });
+    }
+    const start = p.s.bodies.length;
+    const isle = (x: number, z: number) => p.go(x, z, { jumpAt: q => q.y < 6.6 && q.z < z + 1.6 && q.z > z + 0.6 }).draining(2);
+    p.go(1.3, -87.8).draining(2).stay(1.3, -101);
+    p.go(0, -87.8).draining(2).go(0, -110);
+    const shield = p.s.bodies[start + 1];
+    p.go(1.3, -87.8).draining(2);
+    isle(1.3, -101).stay(shield.x + 1.3, -119);
+    const far = p.s.bodies[start + 2];
+    p.go(1.3, -87.8).draining(2);
+    isle(1.3, -101);
+    isle(far.x, far.z).go(0, -137.2, { jumpAt: q => q.z < -134.4 && q.z > -135.8 });
+    cross(p, 0, -143, -158, 2, 4.8);
+    p.go(0, -169);
   },
   12: p => {
     const lanes = () => p.dash(0, -2).dash(0, -7);
@@ -290,27 +330,44 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     p.go(0, -18);
     const a = p.s.bodies[0];
     lanes();
-    p.go(a.x, a.z + 1.2).go(a.x, a.z, { jumpAt: q => q.y < a.y + 0.9 }).go(a.x, -17.5, { jumpAt: q => q.z > a.z - 0.6 });
+    over(p, a, -17.5);
+    p.go(0, -29.5, { jumpAt: from(-20) });
+    const f = p.s.bodies[1];
+    lanes();
+    over(p, a, -17.5);
+    p.go(0, f.z, { jumpAt: from(-20) }).go(0, -30, { jumpAt: from(f.z) });
     const first = p.s.bodies.length;
-    p.go(0, -23);
-    for (let k = 0; k <= 2; k++) {
+    for (let k = 0; k <= 3; k++) {
       p.wait(200);
-      hop(p, [-1.4, -29.9], [1.2, -33.8]);
+      hop(p, [-1.4, -38.4], [1.2, -42.3]);
       for (const o of p.s.bodies.slice(first)) p.go(1.2, o.z, { jumpAt: q => q.y < o.y + 0.9 });
-      if (k < 2) p.go(1.2, -35, { jumpAt: () => true, stepAt: atTop }); else p.go(1.2, -37.5, { jumpAt: q => q.y < 5.1 });
+      if (k < 3) p.go(1.2, -43.5, { jumpAt: () => true, stepAt: atTop }); else p.go(1.2, -46, { jumpAt: q => q.y < 7 });
     }
-    p.go(-1, -42.2).ebb(0).go(-1, -56);
-    const b = p.s.bodies[p.s.bodies.length - 1];
-    p.go(1, -42.2).ebb(0).stay(1, -51);
-    const c = p.s.bodies[p.s.bodies.length - 1];
-    p.go(1, -42.2).ebb(0).go(c.x, c.z + 1.1).go(c.x, c.z, { jumpAt: q => q.y < c.y + 0.9 }).ebb(0);
-    p.go(b.x + 1.3, -52.2).go(b.x + 1.3, -56).go(0, -65.4, { jumpAt: q => q.z < -62.9 && q.z > -63.8 });
-    p.go(0, -69.5).board('lift').stay(() => p.s.player!.x, () => p.s.player!.z);
-    const rider = p.s.bodies[p.s.bodies.length - 1];
-    p.go(0, -69.5).board('lift').go(rider.x, rider.z, { jumpAt: q => q.y < rider.y + 0.9 }).until(() => p.out('lift') > 0.97);
-    p.go(0, -76.5, { jumpAt: q => q.y < 12.2 });
-    cross(p, 0, -82, -97, 2, 4.8);
-    climb(p, 0, -106, 3, 19.4);
-    p.go(0, -112.3).flameOut(p.s.level.jets!.length - 1).go(0, -116.5).dash(0, -119).go(0, -128);
+    const road = p.s.bodies.length;
+    p.go(-1, -51.2).ebb(0).go(-1, -63);
+    const b = p.s.bodies[road], in1 = () => p.go(b.x + 1.3, -51.2).ebb(0);
+    in1().stay(b.x + 1.3, -64.5);
+    const c = p.s.bodies[road + 1], isle = () => { in1().go(c.x, c.z, { jumpAt: q => q.y < c.y + 0.9 && q.z < c.z + 1.6 && q.z > c.z + 0.6 }).ebb(0); };
+    isle();
+    p.go(c.x + 1, -71);
+    const d = p.s.bodies[road + 2];
+    isle();
+    p.go(d.x - 1.3, -67).go(d.x - 1.3, -71).go(0, -78.8, { jumpAt: q => q.z < -76.1 && q.z > -77.3 });
+    const steps = p.s.bodies.length;
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -83).board('lift');
+      for (const [i, o] of p.s.bodies.slice(steps).entries()) (i ? p.until(() => p.out('lift') > 0.93) : p).go(() => o.x, () => o.z, { jumpAt: q => q.y < o.y + 0.9 });
+      if (k < 2) p.go(() => p.s.player!.x, () => p.s.player!.z, { jumpAt: () => true, stepAt: atTop });
+      else p.go(0, -90, { jumpAt: q => q.y < 16.6 });
+    }
+    cross(p, 0, -95.5, -115.3, 3, 4.8);
+    const top = p.s.bodies.length, vents = p.s.level.jets!.findIndex(j => j.z === -132);
+    climb(p, 0, -124.3, 3, 23.8);
+    const stairs = p.s.bodies.slice(top);
+    p.go(0, -130.3).flameOut(vents).go(0, -134.5).dash(0, -137).go(0, -144);
+    const e = p.s.bodies[p.s.bodies.length - 1];
+    p.go(0, -122);
+    for (const o of stairs) p.go(o.x, o.z, { jumpAt: q => q.y < o.y + 0.9 });
+    p.go(0, -125.6, { jumpAt: q => q.y < 23.7 }).go(0, -130.3).flameOut(vents).go(0, -134.5).dash(0, -137).go(e.x + 1.3, -139.5).go(e.x + 1.3, -144.5).go(0, -150);
   },
 };

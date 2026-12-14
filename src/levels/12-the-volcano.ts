@@ -3,32 +3,35 @@ import { fireWall, flameGate, flood, floe, lowRock, rock, ventRow } from './colo
 
 const wall = fireWall(0, -15.5);
 
-/** Cannons and a wall of fire; crumbling stones and a climb; a flooding road with a flame gate; a lift; a bridge in the sky; the top. */
+/** Cannons, a wall of fire and a float; crumbling stones and a very tall climb; a flooding road with flames from both sides; a lift that needs two steps; a long bridge in the sky; the top. */
 export const theVolcano: Level = {
-  id: 12, name: 'The Volcano', world: 'lava', time: 'night', needs: [1, 2, 2, 1, 2, 3],
+  id: 12, name: 'The Volcano', world: 'lava', time: 'night', needs: [2, 3, 3, 2, 3, 4],
   lands: [
-    rock(0, 8, -11), rock(0, -11, -20, 2.5), rock(0, -20, -27), rock(5.2, -35.8, -43), lowRock(4.4, -43, -64), rock(5.2, -64, -71),
-    ...wall.beams, rock(12.3, -75, -82), rock(12.3, -97, -106), rock(19.4, -106, -134),
+    rock(0, 8, -11), rock(0, -11, -20, 2.5), rock(0, -28.5, -35.5), rock(7.1, -44.3, -51.5), lowRock(6.3, -51.5, -77.5), rock(7.1, -77.5, -84.5),
+    ...wall.beams, rock(16.7, -88.5, -95.5), rock(16.7, -115.3, -124.3), rock(23.8, -124.3, -156),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
-  floes: [floe(-1.4, -29.9), floe(1.2, -33.8)],
-  ferries: [{ id: 'lift', box: { x0: -2, x1: 2, y0: 4.6, y1: 5.2, z0: -74.8, z1: -71.2 }, by: { x: 0, y: 4.4, z: 0 }, period: 420 }],
+  floes: [floe(-1.4, -38.4), floe(1.2, -42.3)],
+  ferries: [{ id: 'lift', box: { x0: -2, x1: 2, y0: 6.5, y1: 7.1, z0: -88.3, z1: -84.7 }, by: { x: 0, y: 4.4, z: 0 }, period: 600 }],
   cannons: [
     { x: -12, y: 0.55, z: -2, dir: 1, every: 72, speed: 9, range: 24 },
     { x: 12, y: 0.55, z: -7, dir: -1, every: 72, after: 36, speed: 9, range: 24 },
-    { x: 12, y: 19.95, z: -119, dir: -1, every: 66, speed: 10, range: 24 },
+    { x: 12, y: 24.35, z: -137, dir: -1, every: 66, speed: 10, range: 24 },
   ],
-  jets: [...wall.jets, ...flameGate(1, 4.4, -53.5), ...ventRow(19.4, -114, 5.5, 60, 80)],
-  tides: [flood(4.4, -43, -64, 280)],
-  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -23 }, { x: 0, y: 5.2, z: -39 }, { x: 0, y: 5.2, z: -66.5 }, { x: 0, y: 12.3, z: -77.5 }, { x: 0, y: 12.3, z: -100 }],
-  beacon: { x: 0, y: 19.4, z: -128 },
+  jets: [
+    ...wall.jets, ...flameGate(1, 6.3, -60, [0.5, 1.65, 2.8]), ...flameGate(-1, 6.3, -69, [0.5, 1.65, 2.8]),
+    ...ventRow(23.8, -132, 5.5, 60, 80), ...flameGate(1, 23.8, -142),
+  ],
+  tides: [flood(6.3, -51.5, -77.5, 340)],
+  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -31.5 }, { x: 0, y: 7.1, z: -47.5 }, { x: 0, y: 7.1, z: -80 }, { x: 0, y: 16.7, z: -91 }, { x: 0, y: 16.7, z: -118.3 }],
+  beacon: { x: 0, y: 23.8, z: -150 },
   tips: [
-    { spot: 0, before: 'The volcano! Past the cannons, then somebody has to face the fire.', after: 'Through the gap they made.' },
-    { spot: 1, before: 'Crumbling stones and a tall climb. Keep your steps in mid-air.', after: 'Climb on, and go again.' },
-    { spot: 2, before: 'Rising lava and a flame gate. You’ll need a shield, and somebody to stand on.', after: 'Wait on your island until the lava drains, then slip by behind the shield.' },
-    { spot: 3, before: 'You know this lift. It still stops too low.', after: 'Hop on their back for the ride up.' },
-    { spot: 4, before: 'A bridge across the sky, with lava a long way down.', after: 'One more stretch of bridge.' },
-    { spot: 5, before: 'The very top! Three steps up, then one last dash.', after: 'The last beacon is just up there. Pass it on!' },
+    { spot: 0, before: 'The volcano! Past the cannons, then somebody has to face the fire.', after: 'Through the gap they made, and over the lava.' },
+    { spot: 1, before: 'Crumbling stones and the tallest climb yet. Keep your steps in mid-air.', after: 'Climb on, and go again.' },
+    { spot: 2, before: 'Rising lava, with flames from the left and then the right. Two shields, and somebody to stand on.', after: 'Wait on the island between the flames until the lava drains.' },
+    { spot: 3, before: 'You know this lift, but now it stops much too low.', after: 'One step on top of another, then ride up.' },
+    { spot: 4, before: 'A long bridge across the sky, with lava a long way down.', after: 'One more stretch of bridge.' },
+    { spot: 5, before: 'The very top! Three steps up, then flames, a cannon, and one last gate of fire.', after: 'The last beacon is just up there. Pass it on!' },
   ],
-  trees: [[-4.6, 0, 5, 1], [4.6, 0, 2, 0.9], [4.6, 0, -22, 0.9], [-4.6, 0, -25, 1], [-4.7, 5.2, -41, 0.9], [4.7, 5.2, -38, 1], [4.7, 5.2, -68, 0.9], [-4.7, 12.3, -80, 0.9], [4.7, 12.3, -77, 1], [-4.6, 12.3, -103, 1], [4.6, 12.3, -100, 0.8], [-4.6, 19.4, -110, 1], [4.6, 19.4, -123, 0.9], [-4.4, 19.4, -132, 1.2], [4.4, 19.4, -132, 1]],
+  trees: [[-4.6, 0, 5, 1], [4.6, 0, 2, 0.9], [4.6, 0, -30.5, 0.9], [-4.6, 0, -33.5, 1], [-4.7, 7.1, -49.5, 0.9], [4.7, 7.1, -46.5, 1], [4.7, 7.1, -81.5, 0.9], [-4.7, 16.7, -93.5, 0.9], [4.7, 16.7, -90.5, 1], [-4.6, 16.7, -121.3, 1], [4.6, 16.7, -118.3, 0.8], [-4.6, 23.8, -128, 1], [4.6, 23.8, -146, 0.9], [-4.4, 23.8, -154, 1.2], [4.4, 23.8, -154, 1]],
 };

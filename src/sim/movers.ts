@@ -4,7 +4,7 @@ import type { Box, Ferry, State, Vec3 } from './types';
 
 const EDGE = 1e-3;
 /** How far above a ferry someone can stop and still ride along. */
-const RIDE_ABOVE = 3.5;
+const RIDE_ABOVE = 6;
 
 const offsetAt = (f: Ferry, tick: number): Vec3 => {
   const k = (1 - Math.cos(2 * Math.PI * tick / f.period)) / 2;

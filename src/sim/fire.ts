@@ -7,6 +7,8 @@ export const JET_HALF = 0.38;
 const PLUG = 0.75;                 // a body this close to the middle of a vent blocks it
 const COVER = 0.45;                // a body blocks a thrower's flame this far to either side, so it covers anyone right behind it
 const MERCY = 0.05;
+/** Brings someone caught by the edge of a vent's flame in close enough to plug it. */
+const onto = (at: number, vent: number): number => Math.max(vent - 0.6, Math.min(vent + 0.6, at));
 /** A vent smokes this long before it lights. */
 export const JET_WARNING = 26;
 
@@ -39,10 +41,10 @@ export function tideLevel(s: State, t: Tide): number {
   return t.box.y0 + (t.box.y1 - t.box.y0) * up;
 }
 
-/** Announces flames and rising lava, and says whether either has caught the person, and where they end up: square in front of a flame thrower, so they block it. */
-export function burns(s: State, solids: Solid[], safe: boolean, events: GameEvent[]): { z: number } | null {
+/** Announces flames and rising lava, and says whether either has caught the person, and where they end up: square in front of a flame thrower, or near enough to a vent, so they always block it. */
+export function burns(s: State, solids: Solid[], safe: boolean, events: GameEvent[]): { x: number; z: number } | null {
   const p = s.player;
-  let caught: { z: number } | null = null;
+  let caught: { x: number; z: number } | null = null;
   for (const j of s.level.jets ?? []) {
     if (j.off > 0 && turnOf(s, j, j.on + j.off) === 0) events.push({ type: 'flame', x: j.x, y: j.y, z: j.z });
     if (!p || safe || caught || !jetNow(s, j) || Math.abs(p.z - j.z) > 2) continue;
@@ -50,15 +52,15 @@ export function burns(s: State, solids: Solid[], safe: boolean, events: GameEven
     if (Math.abs(p.z - j.z) >= r) continue;
     const far = jetLength(j, solids);
     if (far < 0.1) continue;
-    if (j.way === 'up') { if (Math.abs(p.x - j.x) < r && p.y < j.y + far - 0.1 && p.y + PLAYER_HEIGHT > j.y) caught = { z: p.z }; }
+    if (j.way === 'up') { if (Math.abs(p.x - j.x) < r && p.y < j.y + far - 0.1 && p.y + PLAYER_HEIGHT > j.y) caught = { x: onto(p.x, j.x), z: onto(p.z, j.z) }; }
     else {
       const a = j.way > 0 ? j.x : j.x - far, b = a + far;
-      if (p.x + PLAYER_HALF - MERCY > a && p.x - PLAYER_HALF + MERCY < b && p.y < j.y + JET_HALF - MERCY && p.y + PLAYER_HEIGHT > j.y - JET_HALF + MERCY) caught = { z: j.z };
+      if (p.x + PLAYER_HALF - MERCY > a && p.x - PLAYER_HALF + MERCY < b && p.y < j.y + JET_HALF - MERCY && p.y + PLAYER_HEIGHT > j.y - JET_HALF + MERCY) caught = { x: p.x, z: j.z };
     }
   }
   for (const t of s.level.tides ?? []) {
     if (turnOf(s, t, t.period) === Math.floor(t.period / 2)) events.push({ type: 'tide', x: 0, y: t.box.y0, z: Math.max(t.box.z0, Math.min(t.box.z1, p?.z ?? Infinity)) });
-    if (p && !safe && p.x > t.box.x0 && p.x < t.box.x1 && p.z > t.box.z0 && p.z < t.box.z1 && p.y < tideLevel(s, t) - 0.12) caught ??= { z: p.z };
+    if (p && !safe && p.x > t.box.x0 && p.x < t.box.x1 && p.z > t.box.z0 && p.z < t.box.z1 && p.y < tideLevel(s, t) - 0.12) caught ??= { x: p.x, z: p.z };
   }
   return caught;
 }

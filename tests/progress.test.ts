@@ -60,6 +60,30 @@ describe('bad or blocked storage', () => {
   });
 });
 
+describe('when the fire levels got harder', () => {
+  const body: Body = { x: 1, y: 2, z: -3, gen: 1, kind: 'stay', age: 50, dropFrom: 0.4, on: null, glide: null, fall: null };
+  const targets = { 8: 10, 9: 10, 10: 10, 11: 13, 12: 17 };
+  const old = (resume: Resume | null) => memory({ [KEY]: JSON.stringify({ best: { 8: 12, 9: 6, 10: 9, 12: 13 }, sounds: true, music: true, resume }) });
+
+  test('old scores stay just as far from the target, once', () => {
+    const store = old(null), p = loadProgress(store, targets);
+    expect(p.best).toEqual({ 8: 12, 9: 10, 10: 13, 12: 19 });
+    saveResult(p, 8, 11, store);
+    expect(loadProgress(store, targets).best).toEqual({ 8: 11, 9: 10, 10: 13, 12: 19 });
+  });
+
+  test('a place in an old fire level keeps its checkpoint, but not the bodies from the old layout', () => {
+    expect(loadProgress(old({ level: 9, spot: 2, gen: 4, tick: 900, kept: [body] }), targets).resume).toEqual({ level: 9, spot: 2, gen: 4, tick: 900, kept: [] });
+    expect(loadProgress(old({ level: 8, spot: 2, gen: 4, tick: 900, kept: [body] }), targets).resume!.kept).toHaveLength(1);
+  });
+
+  test('a place in a new fire level keeps its bodies', () => {
+    const store = memory();
+    saveResume(loadProgress(store, targets), { level: 9, spot: 2, gen: 4, tick: 900, kept: [body] }, store);
+    expect(loadProgress(store, targets).resume!.kept).toEqual([body]);
+  });
+});
+
 describe('carrying on after a reload', () => {
   const body: Body = { x: 1, y: 2, z: -3, gen: 1, kind: 'stay', age: 50, dropFrom: 0.4, on: 'a', glide: null, fall: null };
   const at: Resume = { level: 3, spot: 2, gen: 4, tick: 900, kept: [body] };

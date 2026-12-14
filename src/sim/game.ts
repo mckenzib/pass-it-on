@@ -177,7 +177,7 @@ export function step(s: State, input: Input): GameEvent[] {
   const burnt = s.level.jets?.length || s.level.tides?.length ? burns(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events) : null;
   if (burnt) {
     events.push({ type: 'burn', x: s.player!.x, y: s.player!.y, z: s.player!.z });
-    s.player!.z = burnt.z;
+    Object.assign(s.player!, burnt);
     leave(s, 'burnt', stepHeight(s), ferryUnder(s, s.player!), events);
     return events;
   }

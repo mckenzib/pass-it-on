@@ -59,6 +59,20 @@ describe('ferries', () => {
     }
   });
 
+  test('a second step, stopped in mid-air from the top of the first, rides along too', () => {
+    for (let air = 10; air < 30; air += 4) {
+      const s = aboard(raft({}, { x: 0, y: 4, z: 0 })), f = s.level.ferries![0];
+      s.bodies.push({ x: 0, y: 0.9, z: 0, gen: 0, kind: 'stay', age: 0, dropFrom: 0, on: 'f', glide: null, fall: null });
+      Object.assign(s.player!, { y: 1.9, from: 1.9 }); run(s, 2);
+      run(s, air, { ...still, jump: true });
+      step(s, { ...still, step: true });
+      const b = s.bodies[1], gap = b.y - ferryBox(s, f).y1;
+      expect(b.on).toBe('f');
+      run(s, 40);
+      expect(b.y - ferryBox(s, f).y1).toBeCloseTo(gap, 5);
+    }
+  });
+
   test('a body carried into a wall stops there while the ferry goes on', () => {
     const s = aboard(raft({ walls: [{ ...box(4, 5, 0.2, 4, -3, 3), color: '#000' }] }));
     step(s, { ...still, step: true });

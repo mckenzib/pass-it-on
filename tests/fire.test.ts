@@ -27,6 +27,23 @@ describe('flame vents', () => {
     expect(s.gen).toBe(1);
   });
 
+  test('are always plugged by whoever they burn, wherever they were caught', () => {
+    // The very edge of a flame used to burn people whose bodies then fell just short of the vent.
+    for (let i = 0; i < 40; i++) for (const way of [1, -1] as const) {
+      const s = hot({ jets: [vent()] });
+      at(s, 0, way * (2 + i * 0.003));
+      run(s, 60, { ...still, z: -way as 1 | -1 });
+      expect(s.gen).toBe(1);
+      expect(jetLength(s.level.jets![0], solidsOf(s))).toBe(0);
+    }
+    for (let i = 0; i < 40; i++) {
+      const s = hot({ jets: [vent()] });
+      at(s, 2 + i * 0.003, 0);
+      run(s, 60, { ...still, x: -1 });
+      expect(jetLength(s.level.jets![0], solidsOf(s))).toBe(0);
+    }
+  });
+
   test('cannot be jumped, and cannot be squeezed between when set side by side', () => {
     for (const x of [0, 0.625, 1.25]) {
       const s = hot({ jets: [-1.25, 0, 1.25, 2.5].map(v => vent({ x: v })) });

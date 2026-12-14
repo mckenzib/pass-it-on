@@ -1,26 +1,27 @@
 import type { Level } from '../sim/types';
 import { fireWall, flood, lowRock, rock, ventRow } from './colors';
 
-const wall = fireWall(0, -25);
+const first = fireWall(0, -30), second = fireWall(0, -36.5);
 
-/** Float over lava; plug a wall of fire; time three rows of vents and step up; a road that floods; a climb. */
+/** Float over a wide stretch of lava; two walls of fire; a wave of flames, then a tall ledge; a long road that floods; a climb behind a row of flames. */
 export const hotFeet: Level = {
-  id: 9, name: 'Hot Feet', world: 'lava', time: 'afternoon', needs: [1, 1, 1, 1, 2],
+  id: 9, name: 'Hot Feet', world: 'lava', time: 'afternoon', needs: [2, 2, 2, 2, 2],
   lands: [
-    rock(0, 8, -4), rock(0, -12.5, -19), rock(0, -19, -31, 2.5), rock(0, -31, -38), rock(0, -38, -54, 4),
-    ...wall.beams, rock(2.9, -54, -59.5), lowRock(2.1, -59.5, -83.5), rock(2.9, -83.5, -90), rock(8.1, -90, -108),
+    rock(0, 8, -4), rock(0, -18.5, -25), rock(0, -25, -41, 2.5), rock(0, -41, -48), rock(0, -48, -64, 4),
+    ...first.beams, ...second.beams, rock(5.2, -64, -69.5), lowRock(4.4, -69.5, -103.5), rock(5.2, -103.5, -115), rock(10.4, -115, -133),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
-  jets: [...wall.jets, ...ventRow(0, -41, 4, 60, 70), ...ventRow(0, -45, 4, 60, 70, 45), ...ventRow(0, -49, 4, 60, 70, 90)],
-  tides: [flood(2.1, -59.5, -83.5, 200)],
-  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -15 }, { x: 0, y: 0, z: -34 }, { x: 0, y: 2.9, z: -57 }, { x: 0, y: 2.9, z: -86 }],
-  beacon: { x: 0, y: 8.1, z: -101 },
+  // The three rows go out one after another, at about a running pace.
+  jets: [...first.jets, ...second.jets, ...ventRow(0, -51, 4, 60, 60), ...ventRow(0, -55, 4, 60, 60, 40), ...ventRow(0, -59, 4, 60, 60, 80), ...ventRow(5.2, -110.5, 5.5, 60, 70)],
+  tides: [flood(4.4, -69.5, -103.5)],
+  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -21 }, { x: 0, y: 0, z: -44 }, { x: 0, y: 5.2, z: -67 }, { x: 0, y: 5.2, z: -106 }],
+  beacon: { x: 0, y: 10.4, z: -126 },
   tips: [
-    { spot: 0, before: 'That’s lava! Luckily, your family turns to stone in it, and stone floats.', after: 'Mind your feet. Hop across on them.' },
-    { spot: 1, before: 'A wall of fire, and it never goes out. Somebody has to block it.', after: 'Bodies don’t burn. Over you go!' },
-    { spot: 2, before: 'These flames come and go. Watch for the smoke, and run through in between.', after: 'Up onto the ledge.' },
-    { spot: 3, before: 'Lava floods this road, then drains away. It’s too long for one run, so leave somebody to stand on.', after: 'Wait on their back until the lava goes down again.' },
-    { spot: 4, before: 'A climb, with nothing trying to cook you.', after: 'Up you go to the beacon.' },
+    { spot: 0, before: 'That’s lava! Luckily, your family turns to stone in it, and stone floats.', after: 'Mind your feet. It’s a wide one, so you may need another.' },
+    { spot: 1, before: 'Two walls of fire, and they never go out. Each one needs somebody to block it.', after: 'Bodies don’t burn. Over you go!' },
+    { spot: 2, before: 'These flames go out one row after another. Run with the wave!', after: 'That ledge is tall. Build it up in mid-air.' },
+    { spot: 3, before: 'Lava floods this road, then drains away. It’s far too long for one run.', after: 'Wait on their back until the lava goes down again.' },
+    { spot: 4, before: 'Wait for the gap in the flames, then climb.', after: 'Up you go to the beacon.' },
   ],
-  trees: [[-4.6, 0, 4, 1], [4.6, 0, 0, 0.9], [4.6, 0, -14, 0.8], [-4.7, 0, -33, 1], [4.7, 0, -36, 0.9], [4.7, 2.9, -58.4, 1], [-4.7, 2.9, -56, 0.8], [-4.7, 2.9, -87, 1], [4.7, 2.9, -85, 0.9], [-4.6, 8.1, -94, 1], [4.6, 8.1, -97, 0.9], [-4.4, 8.1, -106, 1.2], [4.4, 8.1, -105.5, 1]],
+  trees: [[-4.6, 0, 4, 1], [4.6, 0, 0, 0.9], [4.6, 0, -20, 0.8], [-4.7, 0, -23, 1], [-4.7, 0, -43, 1], [4.7, 0, -46, 0.9], [4.7, 5.2, -68.4, 1], [-4.7, 5.2, -66, 0.8], [-4.7, 5.2, -107, 1], [4.7, 5.2, -105, 0.9], [-4.6, 10.4, -119, 1], [4.6, 10.4, -122, 0.9], [-4.4, 10.4, -131, 1.2], [4.4, 10.4, -130.5, 1]],
 };

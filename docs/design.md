@@ -31,9 +31,9 @@ Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall
 
 Ice levels: 5 Slip and Slide, 6 Thin Ice, 7 Windbreak, 8 The Frozen Peak.
 
-Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
+Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano. Made harder on 2026-12-14, after Ben found them easier than the ice: they combine dangers and need more people, but allow for slow reactions (each can be finished starting 0.4 s late on every flame and tide).
 
-**Family size:** every checkpoint brings a fresh family, so a level never has to be done in one go (changed on 2026-12-13 after Ben found starting over frustrating). Each family is the fewest bodies that stretch needs, plus two spare: three to five people.
+**Family size:** every checkpoint brings a fresh family, so a level never has to be done in one go (changed on 2026-12-13 after Ben found starting over frustrating). Each family is the fewest bodies that stretch needs, plus two spare: three to six people.
 
 **Score:** how many stayed behind over the whole level; fewer is better. Each level shows your best and a target to beat. Time is shown but doesn't affect the score.
 

@@ -20,6 +20,15 @@ describe('every level', () => {
     expect(p.s.gen).toBe(targetFor(l));
   });
 
+  // The first blizzard turned out to be a test of reactions. The fire levels should be hard to work out, not hard to time.
+  test.each(LEVELS.filter(l => l.world === 'lava'))('$name can be finished by someone who starts 0.4 s late every time', l => {
+    const p = new Pilot(l);
+    for (const cue of ['flameOut', 'ebb', 'draining'] as const) { const wait = p[cue].bind(p); p[cue] = i => wait(i).wait(24); }
+    SOLUTIONS[l.id](p);
+    expect(p.s.status).toBe('won');
+    expect(p.s.gen).toBe(targetFor(l));
+  });
+
   test.each(LEVELS)('$name is well formed', l => {
     const onLand = (v: { x: number; y: number; z: number }) =>
       l.lands.some(b => v.x > b.x0 + 0.4 && v.x < b.x1 - 0.4 && v.z > b.z0 + 0.4 && v.z < b.z1 - 0.4 && Math.abs(b.y1 - v.y) < 1e-6);
