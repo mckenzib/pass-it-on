@@ -2,13 +2,16 @@ import { MusicBox, notesAt, tempoFor, BEATS, type Note, type Piece } from './mus
 import type { GameEvent, World } from './sim/types';
 
 let audio: AudioContext | null = null;
-let muted = false;
-export const isMuted = (): boolean => muted;
-export function setMuted(m: boolean): void { muted = m; }
+// Two switches that know nothing of each other: the game's own sounds, and the music.
+let soundsOn = true, musicOn = true;
+export const areSoundsOn = (): boolean => soundsOn;
+export const isMusicOn = (): boolean => musicOn;
+export function setSounds(on: boolean): void { soundsOn = on; }
+export function setMusic(on: boolean): void { musicOn = on; }
 
 /** Noise that swells and fades, its pitch rising from `low` to `high` and back: wind, flames or a rumble. */
 function rush(length: number, volume: number, low = 350, high = 800): void {
-  if (muted || !audio) return;
+  if (!soundsOn || !audio) return;
   const n = Math.floor(audio.sampleRate * length), sound = audio.createBuffer(1, n, audio.sampleRate), data = sound.getChannelData(0), t = audio.currentTime;
   for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
   const from = audio.createBufferSource(), tone = audio.createBiquadFilter(), v = audio.createGain();
@@ -22,11 +25,21 @@ function rush(length: number, volume: number, low = 350, high = 800): void {
 
 /** Browsers only allow sound after a key press or click, so call this from one. */
 export function wakeAudio(): void {
-  try { audio ??= new AudioContext(); if (!document.hidden) void audio.resume(); } catch { audio = null; }   // no sound is fine
+  if (document.hidden) return;
+  try {
+    // After a call or a locked screen a phone can hold on to the sound for good. Then only starting afresh helps.
+    if (audio && stuck) { void audio.close(); audio = bus = null; box.play(null, 0); }
+    stuck = false;
+    audio ??= new AudioContext();
+    const asked = audio;
+    void asked.resume();
+    setTimeout(() => { if (asked === audio && !document.hidden) stuck = asked.state !== 'running'; }, 500);
+  } catch { audio = null; }   // no sound is fine
 }
+let stuck = false;
 
 function beep(from: number, length: number, type: OscillatorType, volume: number, to = 0, wait = 0): void {
-  if (muted || !audio) return;
+  if (!soundsOn || !audio) return;
   const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + wait;
   o.type = type;
   o.frequency.setValueAtTime(from, t);
@@ -71,9 +84,7 @@ export function play(e: GameEvent, world: World = 'water'): void {
 
 // ---- Music ----
 const box = new MusicBox();
-let musicOn = true, bus: GainNode | null = null;
-export const isMusicOn = (): boolean => musicOn;
-export function setMusic(on: boolean): void { musicOn = on; }
+let bus: GainNode | null = null, loudness = 1;
 /** Phones keep playing a page you have left, so go quiet with it. */
 export function hush(away: boolean): void { if (audio) void (away ? audio.suspend() : audio.resume()); }
 
@@ -105,17 +116,17 @@ function sound(ctx: BaseAudioContext, to: AudioNode, n: Note, at: number, step: 
 /** Call every frame with what should be playing, and how loud from 0 to 1. `from` jumps to a step of it. */
 export function music(piece: Piece | null, loud = 1, from?: number): void {
   if (!audio || audio.state !== 'running') return;
-  const now = audio.currentTime, want = muted || !musicOn ? null : piece;
+  const now = audio.currentTime, want = musicOn ? piece : null;
   if (want !== box.piece || from !== undefined) {
     // Each piece has its own volume, so the old one fades away under the new.
     const old = bus;
     if (old) { old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, want ? 0.2 : 0.04); setTimeout(() => old.disconnect(), 1500); }
     bus = null;
-    if (want) { bus = audio.createGain(); bus.gain.value = loud; bus.connect(audio.destination); }
+    if (want) { bus = audio.createGain(); bus.gain.value = loudness = loud; bus.connect(audio.destination); }
     box.play(want, now + 0.05, from);
   }
   if (!want || !bus) return;
-  bus.gain.setTargetAtTime(loud, now, 0.15);
+  if (loud !== loudness) { loudness = loud; bus.gain.setTargetAtTime(loud, now, 0.15); }
   for (const { at, step } of box.due(now)) for (const n of notesAt(want, step)) sound(audio, bus, n, at, 60 / tempoFor(want) / BEATS);
 }
 /** For measuring loudness by script: a piece as samples, with no speakers involved. */

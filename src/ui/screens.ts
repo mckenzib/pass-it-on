@@ -1,4 +1,4 @@
-import { isMuted } from '../audio';
+import { areSoundsOn, isMusicOn } from '../audio';
 import { FAMILY_CSS } from '../render/people';
 import { forTouch, onTouch } from './pads';
 import { familySize } from '../sim/game';
@@ -8,8 +8,8 @@ const el = (id: string): HTMLElement => document.getElementById(id)!;
 export const clockText = (ticks: number): string => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 
 /** What a panel's extra buttons can do. On a phone they stand in for keys. */
-export type Do = 'restart' | 'map' | 'mute';
-const LABEL: Record<Do, () => string> = { restart: () => 'Start over', map: () => 'Map', mute: () => (isMuted() ? 'Turn sound on' : 'Turn sound off') };
+export type Do = 'restart' | 'map' | 'music' | 'sounds';
+const LABEL: Record<Do, () => string> = { restart: () => 'Start over', map: () => 'Map', music: () => `Music: ${isMusicOn() ? 'on' : 'off'}`, sounds: () => `Game sounds: ${areSoundsOn() ? 'on' : 'off'}` };
 
 /** Space and Enter work everywhere, so the button is for clicks only. All text here is our own, so it can carry simple markup. */
 function panel(title: string, body: string, go = '', small = '', more: Do[] = []): void {
@@ -22,22 +22,23 @@ function panel(title: string, body: string, go = '', small = '', more: Do[] = []
 let hintText = '', hudText = '', noteText = '', wordsText = '';
 
 export const screens = {
-  title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, N turns the music off, M mutes everything.'),
-  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the whole level over. Escape goes to the map.', ['restart', 'map', 'mute']),
+  title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, N turns the music on or off, M the game sounds.'),
+  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the whole level over. Escape goes to the map.', ['restart', 'map', 'music', 'sounds']),
   won: (behind: number, target: number, ticks: number, last: boolean, ending = false) => panel('Passed on!',
     `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind < target ? 'That’s better than the target!' : behind === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
     ending ? 'Press space to carry on' : last ? 'Press space for the map' : 'Press space for the next level', last ? 'R plays it again' : 'R plays it again. Escape goes to the map.', last ? ['restart'] : ['restart', 'map']),
   broken: (why: string) => panel('Sorry', why),
   hide: () => { el('panel').hidden = true; },
-  /** The family and clock, or only the mute sign when there is no game on. */
+  /** The family and clock, when there is a game on. */
   hud: (s: State | null) => {
-    const text = s ? `${s.gen}/${s.family} ${clockText(s.tick)} ${isMuted()}` : `- ${isMuted()}`;
+    const text = s ? `${s.gen}/${s.family} ${clockText(s.tick)}` : '-';
     if (text === hudText) return;
     hudText = text;
     el('left').hidden = !s;
-    el('right').hidden = !s && !isMuted();
-    el('right').textContent = [isMuted() ? 'Muted' : '', s ? clockText(s.tick) : ''].filter(Boolean).join('  ');
+    el('right').hidden = !s;
+    document.body.classList.toggle('ingame', !!s);
     if (!s) return;
+    el('right').textContent = clockText(s.tick);
     const size = familySize(s.level, s.spot), first = s.family - size;
     el('left').innerHTML = Array.from({ length: size }, (_, i) => `<span class="life${first + i < s.gen ? ' gone' : ''}" style="background-color:${FAMILY_CSS[(first + i) % FAMILY_CSS.length]}"></span>`).join('') + `<span class="count">${s.family - s.gen} left</span>`;
     el('left').setAttribute('aria-label', `${s.family - s.gen} of the family left`);

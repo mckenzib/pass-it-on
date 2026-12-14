@@ -1,8 +1,8 @@
-import { chime, hush, isMusicOn, isMuted, music, play, recordMusic, setMusic, setMuted, wakeAudio } from './audio';
+import { chime, areSoundsOn, hush, isMusicOn, music, play, recordMusic, setMusic, setSounds, wakeAudio } from './audio';
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { allDone, browserStore, loadProgress, saveMusic, saveMuted, saveResult, saveResume } from './progress';
+import { allDone, browserStore, loadProgress, saveMusic, saveSounds, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
 import { endingStep, type Piece } from './music';
 import { drawEnding, tickEnding } from './render/ending';
@@ -31,7 +31,7 @@ const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); }, () =
 let showAgain = (): void => {};     // the panel on show, in case the controls in use change
 // Redrawn a moment later, so the press that switched controls still lands on the button it was meant for.
 const pads = new Pads(() => setTimeout(() => { if (mode === 'title' || mode === 'paused' || mode === 'result') showAgain(); map.refresh(); }, 250));
-setMuted(progress.muted);
+setSounds(progress.sounds);
 setMusic(progress.music);
 
 function enter(next: Mode): void {
@@ -166,17 +166,25 @@ function frame(now: number): void {
 if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   screens.broken('This game needs WebGL 2, and this browser does not have it turned on.');
 } else {
-  const mute = () => { setMuted(!isMuted()); progress = saveMuted(progress, isMuted(), store); showTune(); };
-  const tune = document.getElementById('tune')!;
-  const showTune = () => { const on = isMusicOn() && !isMuted(); tune.classList.toggle('off', !on); tune.setAttribute('aria-pressed', String(on)); tune.setAttribute('aria-label', on ? 'Turn music off' : 'Turn music on'); tune.title = `${tune.getAttribute('aria-label')} (N)`; };
-  // Asking for music while everything is muted means wanting to hear it.
-  const toggleMusic = () => { wakeAudio(); const on = !isMusicOn() || isMuted(); if (on && isMuted()) mute(); setMusic(on); progress = saveMusic(progress, on, store); showTune(); };
+  const tune = document.getElementById('tune')!, fx = document.getElementById('fx')!;
+  const showSwitches = () => {
+    for (const [b, on, what, key] of [[tune, isMusicOn(), 'music', 'N'], [fx, areSoundsOn(), 'game sounds', 'M']] as const) {
+      b.classList.toggle('off', !on);
+      b.setAttribute('aria-label', `Turn ${what} ${on ? 'off' : 'on'}`);
+      b.title = `Turn ${what} ${on ? 'off' : 'on'} (${key})`;
+    }
+    if (mode === 'paused') showAgain();          // its buttons say the same
+  };
+  const toggleMusic = () => { wakeAudio(); setMusic(!isMusicOn()); progress = saveMusic(progress, isMusicOn(), store); showSwitches(); };
+  // A blip on turning them on, as a paused game would otherwise stay silent.
+  const toggleSounds = () => { wakeAudio(); setSounds(!areSoundsOn()); play({ type: 'checkpoint', x: 0, y: 0, z: 0 }); progress = saveSounds(progress, areSoundsOn(), store); showSwitches(); };
   tune.addEventListener('click', toggleMusic);
-  showTune();
+  fx.addEventListener('click', toggleSounds);
+  showSwitches();
   const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
   const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
-    pause, confirm, mute, music: toggleMusic, restart, back,
+    pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
     choose: way => { if (mode === 'map') map.choose(map.chosen + way); },
   });
@@ -184,7 +192,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     const what = (e.target as HTMLElement).dataset.do as Do | undefined;
     if (!what) { confirm(); return; }
     wakeAudio();
-    if (what === 'mute') { mute(); showAgain(); } else if (what === 'restart') restart(); else back();
+    if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else back();
   });
   document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending') confirm(); });
   document.getElementById('menu')!.addEventListener('click', pause);

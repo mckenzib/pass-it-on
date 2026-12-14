@@ -58,7 +58,7 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano.
 
 ## Look and sound
 
-Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each world has its own look, and the last lava level is the finale. Sound effects stay, with simple background music added: one tune, dressed differently for the map, each world and the ending. The ♪ button or N turns the music off and leaves the other sounds alone; M mutes everything. Both choices are remembered. Anyone whose device asks for less motion gets a calmer version.
+Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each world has its own look, and the last lava level is the finale. Sound effects stay, with simple background music added: one tune, dressed differently for the map, each world and the ending. The music (♪ or N) and the game sounds (the speaker or M) have separate switches that never affect each other, and both are remembered. On a phone they are on the pause screen during a level. Anyone whose device asks for less motion gets a calmer version.
 
 ## Ways to build it
 
