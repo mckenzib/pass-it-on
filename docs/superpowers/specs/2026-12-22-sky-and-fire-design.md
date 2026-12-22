@@ -27,7 +27,7 @@ Islands floating above a sea of cloud. Fall, and you land asleep in the cloud, w
 
 1. **Updrafts.** A column of rising air that comes and goes. It is too weak for someone carrying the flame, but it lifts a sleeper. Leave someone in it and they become a lift: up while it blows, back down when it stops. Always within reach at the bottom.
 2. **Lightning.** A storm cloud strikes the highest person beneath it, with a rumble and a glow first. If that is you, you're next to stay behind. Leave someone higher up and they take every strike from then on, unharmed as they are already asleep. Cover comes from height, where the blizzard's comes from standing behind someone.
-3. **Scales.** Two platforms joined by a rope over a wheel. The heavier side sinks and the lighter one rises. Everyone weighs the same, you included. Leave people on one side to raise yourself on the other.
+3. **Scales.** Two platforms joined by a rope over a wheel. The heavier side sinks and the lighter one rises. Everyone weighs the same, you included. Leave people on one side to raise yourself on the other. The wheel has a brake that only lets go while somebody awake is aboard, so the platforms are always level when you step on.
 
 **One old trick in new clothes:** wisps of cloud that hold you for a moment, then fade and come back (the thin ice rule).
 
