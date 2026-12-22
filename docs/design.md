@@ -92,9 +92,9 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 
 Agreed with Ben on 2026-12-22, in this order. Each is designed, built and played before the next.
 
-1. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties.
-2. **A sky world and harder fire, together:** the order becomes water, ice, sky, fire, each harder than the last.
-3. **A daily island,** opened by beating the game.
+1. **A sky world and harder fire, together:** the order becomes water, ice, sky, fire, each harder than the last.
+2. **A daily island,** opened by beating the game.
+3. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties. Designed already.
 
 ## Not included
 

@@ -1,6 +1,6 @@
 # Challenge links: design
 
-*December 22, 2026. Draft for Ben to approve. Second of the four additions agreed that day.*
+*December 22, 2026. Approved by Ben, then moved to last, after the new levels and the daily island: rebuilding the fire levels would have broken links already sent.*
 
 ## Why
 
