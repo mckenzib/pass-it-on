@@ -1,5 +1,6 @@
 import { createGame, step } from '../src/sim/game';
 import { jetNow, tideLevel } from '../src/sim/fire';
+import { airLevel, stormBox, stormSoon } from '../src/sim/sky';
 import { windNow } from '../src/sim/ice';
 import { ferryBox } from '../src/sim/movers';
 import type { Input, Level, Player, State } from '../src/sim/types';
@@ -72,6 +73,27 @@ export class Pilot {
     this.until(s => tideLevel(s, t) > t.box.y1 - 0.01);
     return this.until(s => tideLevel(s, t) < t.box.y1 - 0.05);
   }
+
+  /** Waits for the air to have just let its sleepers down. */
+  settled(draft: number): this {
+    const d = this.s.level.drafts![draft];
+    this.until(s => airLevel(s, d) > d.box.y0 + 0.5);
+    return this.until(s => airLevel(s, d) < d.box.y0 + 0.02);
+  }
+  /** Waits for a storm to have just struck. */
+  struck(storm: number): this {
+    const w = this.s.level.storms![storm];
+    this.until(s => stormSoon(s, w) > 0);
+    return this.until(s => stormSoon(s, w) === 0);
+  }
+  /** Waits for a storm that moves to have just gone by x 0. */
+  passed(storm: number): this {
+    const w = this.s.level.storms![storm], here = (s: State) => { const b = stormBox(s, w); return b.x0 < 6 && b.x1 > -6; };
+    this.until(here);
+    return this.until(s => !here(s));
+  }
+  /** Stops right here. */
+  stop(): this { const { x, z } = this.s.player!; return this.stay(x, z); }
 
   /** Stands still until something is so. */
   until(ready: (s: State) => boolean): this {

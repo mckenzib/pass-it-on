@@ -81,5 +81,7 @@ export const saveNews = (p: Progress, news: number, store: Storage | null): Prog
 export const saveSounds = (p: Progress, sounds: boolean, store: Storage | null): Progress => save({ ...p, sounds }, store);
 export const saveMusic = (p: Progress, music: boolean, store: Storage | null): Progress => save({ ...p, music }, store);
 export const isOpen = (p: Progress, level: number): boolean => level === 1 || level === p.early || p.best[level - 1] !== undefined || p.best[level] !== undefined;
+/** Where the map starts: the first open level not finished yet, or the furthest one open. */
+export const nextUp = (p: Progress, levels: number[]): number => levels.find(l => isOpen(p, l) && p.best[l] === undefined) ?? levels.filter(l => isOpen(p, l)).pop()!;
 /** Every beacon is lit. */
 export const allDone = (p: Progress, levels: number[]): boolean => p.beaten === true || levels.every(l => p.best[l] !== undefined);

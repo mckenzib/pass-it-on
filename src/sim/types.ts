@@ -31,7 +31,7 @@ export interface Scale { id: string; a: Box; b: Box; step: number; most: number 
 export type World = 'water' | 'ice' | 'sky' | 'lava';
 
 export interface Level {
-  id: number; name: string; time: 'morning' | 'afternoon' | 'sunset' | 'night'; 
+  id: number; name: string; time: 'morning' | 'afternoon' | 'sunset' | 'night' | 'storm'; 
   /** The fewest who must stay behind to get from each spot to the next. */
   needs: number[];
   lands: (Box & { side: string; cap: string; ice?: boolean })[]; walls: (Box & { color: string })[]; spikes: Box[];
@@ -43,7 +43,7 @@ export interface Level {
   world?: World;
 }
 
-export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' | 'crack' | 'break' | 'gust' | 'burn' | 'flame' | 'tide' | 'strike' } & Vec3;
+export type GameEvent = { type: 'jump' | 'land' | 'stay' | 'lost' | 'born' | 'checkpoint' | 'button' | 'gate' | 'refused' | 'won' | 'out' | 'fire' | 'crack' | 'break' | 'gust' | 'burn' | 'flame' | 'tide' | 'rumble' | 'strike' } & Vec3;
 
 export interface Player extends Vec3 { vx: number; vy: number; vz: number; from: number; grounded: boolean }
 

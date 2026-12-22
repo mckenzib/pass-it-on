@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { allDone, isOpen, loadProgress, saveMusic, saveSounds, saveResult, saveResume, type Resume } from '../src/progress';
+import { allDone, isOpen, loadProgress, nextUp, saveMusic, saveSounds, saveResult, saveResume, type Resume } from '../src/progress';
 import type { Body } from '../src/sim/types';
 
 const KEY = 'pass-it-on-v2';
@@ -83,6 +83,14 @@ describe('when the sky world came, and fire moved from 9 to 12 up to 13 to 16', 
     expect(open(loadProgress(store, targets))).toEqual([8, 9, 10, 13]);
     expect(open(loadProgress(old({ 7: 8, 8: 12, 9: 10, 10: 11 }, 2), targets))).toEqual([8, 9, 13, 14, 15]);
     expect(open(loadProgress(old({ 7: 8 }, 2), targets))).toEqual([8]);
+  });
+  test('the map starts at the first open level not finished yet, or the last one open', () => {
+    const ids = Array.from({ length: 16 }, (_, i) => i + 1), all = Object.fromEntries(ids.map(n => [n, 9]));
+    const next = (best: Record<number, number>, layout: number) => nextUp(loadProgress(old(best, layout), targets), ids);
+    expect(next({}, 3)).toBe(1);
+    expect(next({ 1: 6, 2: 7 }, 3)).toBe(3);
+    expect(next(Object.fromEntries(ids.slice(0, 10).map(n => [n, 30])), 2)).toBe(9);
+    expect(next(all, 3)).toBe(16);
   });
   test('someone new has to finish the sky first', () => { expect(open(loadProgress(old({ 7: 8, 8: 12 }, 3), targets))).toEqual([8, 9]); });
   test('anyone who had beaten the game still has the ending', () => {

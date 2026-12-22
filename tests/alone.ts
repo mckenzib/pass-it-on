@@ -6,12 +6,13 @@ import type { Level, State } from '../src/sim/types';
  * Tries every mix of running and jumping from each starting place, with a short hold on each choice.
  * Without leaving a body, nobody may get to the next checkpoint or the beacon.
  * Wind only ever pushes sideways, so it can make a gap or a cliff harder but never easier. If nobody can get through
- * with the wind off, that settles it. Only a blizzard that is itself the obstacle needs the long search.
+ * with the wind off, that settles it. Only a blizzard that is itself the obstacle needs the long search. The same goes
+ * for lightning. The slowest levels are shared out between files, a few checkpoints each, so they run side by side.
  */
-export function cannotBeDoneAlone(l: Level): void {
-  test.each(l.spots.map((_, spot) => spot))(`${l.name}, from checkpoint %i: cannot be done alone`, async spot => {
-    const windy = !!l.winds?.length;
-    const cheat = await search({ ...l, winds: [] }, spot);
+export function cannotBeDoneAlone(l: Level, spots = l.spots.map((_, spot) => spot)): void {
+  test.each(spots)(`${l.name}, from checkpoint %i: cannot be done alone`, async spot => {
+    const windy = !!l.winds?.length || !!l.storms?.length;
+    const cheat = await search({ ...l, winds: [], storms: [] }, spot);
     if (cheat && !windy) throw new Error(`Got through alone, by ${cheat}`);
     const still = cheat && await search(l, spot);
     if (still) throw new Error(`Got through alone, by ${still}`);
@@ -20,10 +21,10 @@ export function cannotBeDoneAlone(l: Level): void {
 
 /** The way through, as tick:x,y,z, or null if there is none. */
 export async function search(l: Level, spot: number): Promise<string | null> {
-  // Cannons only get in the way, so leave them out. Thin ice is made solid, which is easier than the real thing. Where ferries are in their trip matters, so keep those.
+  // Cannons only get in the way, so leave them out. Thin ice is made solid, which is easier than the real thing. Where ferries are in their trip matters, so keep those. Scales outside this section stay level.
   const lands = [...l.lands, ...(l.floes ?? []).map(f => ({ ...f, side: '', cap: '' }))], end = (l.spots[spot + 1] ?? l.beacon).z, start = l.spots[spot].z;
   const ahead = (b: { z0: number; z1: number }) => b.z0 < start && b.z1 > end;
-  const first = createGame({ ...l, cannons: [], floes: [], lands, winds: (l.winds ?? []).filter(w => ahead(w.box)) }), winds = first.level.winds!;
+  const first = createGame({ ...l, cannons: [], floes: [], lands, scales: (l.scales ?? []).filter(w => w.a.z0 < start && w.a.z1 > end), winds: (l.winds ?? []).filter(w => ahead(w.box)) }), winds = first.level.winds!;
   const beat = Math.min(...(l.ferries ?? []).filter(f => f.box.z1 < start && f.box.z0 > end).map(f => f.period)) / 5;
   // Flames that come and go, and lava that rises: where each is in its turn matters too. The same goes for lightning. Updrafts only lift sleepers, and here there are none.
   const turns = [...new Set([...(l.jets ?? []).filter(j => j.off && j.z < start && j.z > end).map(j => j.on + j.off), ...(l.tides ?? []).filter(t => ahead(t.box)).map(t => t.period),

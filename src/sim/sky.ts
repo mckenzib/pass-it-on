@@ -35,7 +35,8 @@ export function moveDrafts(s: State, fixed: Solid[]): void {
       if (!by) continue;
       b.y = was + by;
       if (fixed.some(o => inside(b, o))) { b.y = was; continue; }
-      if (p && s.onBody && p.grounded && Math.abs(p.y - was - BODY_HEIGHT) < 0.02 && Math.abs(p.x - b.x) < STAND + 0.07 && Math.abs(p.z - b.z) < STAND + 0.07) { p.y += by; p.from += by; }
+if (!p || Math.abs(p.x - b.x) >= STAND + 0.07 || Math.abs(p.z - b.z) >= STAND + 0.07) continue;
+      if (s.onBody && p.grounded && Math.abs(p.y - was - BODY_HEIGHT) < 0.02) { p.y += by; p.from += by; }
     }
   }
 }
@@ -63,8 +64,10 @@ export function highest(s: State, w: Storm): Vec3 | null {
 export function strikes(s: State, safe: boolean, events: GameEvent[]): boolean {
   let struck = false;
   for (const w of s.level.storms ?? []) {
-    if (turnOf(s, w.after, w.every) !== 0) continue;
-    const at = highest(s, w), box = stormBox(s, w), me = at !== null && at === s.player;
+    const turn = turnOf(s, w.after, w.every), box = stormBox(s, w);
+    if (turn === w.every - STRIKE_WARNING) events.push({ type: 'rumble', x: 0, y: box.y0, z: Math.max(box.z0, Math.min(box.z1, s.player?.z ?? Infinity)) });
+    if (turn !== 0) continue;
+    const at = highest(s, w), me = at !== null && at === s.player;
     events.push({ type: 'strike', ...(at && !(me && safe) ? { x: at.x, y: at.y + BODY_HEIGHT, z: at.z } : { x: box.x1 + 2, y: -1.2, z: (box.z0 + box.z1) / 2 }) });
     if (me && !safe) struck = true;
   }

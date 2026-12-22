@@ -31,3 +31,18 @@ export const fireWall = (y: number, z: number, half = 2.5) => ({
 });
 /** Flame throwers, one over the other: too tall to jump. They blow along x from just beside the path. */
 export const flameGate = (way: 1 | -1, y: number, z: number, ups = [0.5, 1.65], side = 7) => ups.map(up => ({ x: -way * side, y: y + up, z, way, reach: side * 2, on: 60, off: 0 }));
+
+// The sky world
+export const MEADOW = '#93e3b4', CHALK = '#d8caf6';
+/** A stretch of island at height y, from z0 back to z1. */
+export const isle = (y: number, z1: number, z0: number, half = 5.5) => ({ x0: -half, x1: half, y0: DEEP, y1: y, z0, z1, side: CHALK, cap: MEADOW });
+/** Air that lifts sleepers from height y by `lift`, over a patch `wide` across and `deep` along, centred on (x, z). */
+export const draft = (x: number, z: number, y: number, lift: number, wide = 3, deep = 3, period = 400, after = 0) =>
+  ({ box: { x0: x - wide / 2, x1: x + wide / 2, y0: y, y1: y + lift, z0: z - deep / 2, z1: z + deep / 2 }, period, after });
+/** A storm over a stretch of ground at height y, striking often enough that nobody gets across between two strikes. */
+export const storm = (y: number, z1: number, z0: number, every = 130, after = 0) => ({ box: { x0: -9, x1: 9, y0: y, y1: y + 14, z0, z1 }, every, after });
+/** Two platforms side by side with their tops at height y, their middles at z, hung from one wheel. */
+export const scales = (id: string, z: number, y: number, step: number, most: number, wide = 3.4, deep = 3.4) => {
+  const side = (x0: number) => ({ x0, x1: x0 + wide, y0: y - 0.6, y1: y, z0: z - deep / 2, z1: z + deep / 2 });
+  return { id, a: side(-0.6 - wide), b: side(0.6), step, most };
+};

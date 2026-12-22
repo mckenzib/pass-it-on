@@ -7,8 +7,8 @@ import { SOLUTIONS } from './solutions';
 
 describe('every level', () => {
   test('they are numbered in order, four to a world', () => {
-    expect(LEVELS.map(l => l.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(LEVELS.map(l => l.world ?? 'water')).toEqual([...Array(4).fill('water'), ...Array(4).fill('ice'), ...Array(4).fill('lava')]);
+    expect(LEVELS.map(l => l.id)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    expect(LEVELS.map(l => l.world ?? 'water')).toEqual([...Array(4).fill('water'), ...Array(4).fill('ice'), ...Array(4).fill('sky'), ...Array(4).fill('lava')]);
   });
 
   test.each(LEVELS)('$name can be finished', l => {
@@ -20,10 +20,10 @@ describe('every level', () => {
     expect(p.s.gen).toBe(targetFor(l));
   });
 
-  // The first blizzard turned out to be a test of reactions. The fire levels should be hard to work out, not hard to time.
-  test.each(LEVELS.filter(l => l.world === 'lava'))('$name can be finished by someone who starts 0.4 s late every time', l => {
+  // The first blizzard turned out to be a test of reactions. The sky and fire levels should be hard to work out, not hard to time.
+  test.each(LEVELS.filter(l => l.world === 'lava' || l.world === 'sky'))('$name can be finished by someone who starts 0.4 s late every time', l => {
     const p = new Pilot(l);
-    for (const cue of ['flameOut', 'ebb', 'draining'] as const) { const wait = p[cue].bind(p); p[cue] = i => wait(i).wait(24); }
+    for (const cue of ['flameOut', 'ebb', 'draining', 'settled', 'struck', 'passed'] as const) { const wait = p[cue].bind(p); p[cue] = i => wait(i).wait(24); }
     SOLUTIONS[l.id](p);
     expect(p.s.status).toBe('won');
     expect(p.s.gen).toBe(targetFor(l));

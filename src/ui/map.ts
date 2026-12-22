@@ -1,7 +1,7 @@
 import { onPage } from '../render/engine';
 import { islandAt } from '../ending';
 import { drawMap } from '../render/world';
-import { allDone, isOpen, type Progress } from '../progress';
+import { allDone, isOpen, nextUp, type Progress } from '../progress';
 import { chosenBy, type Spot } from './choose';
 import { onTouch } from './pads';
 import { targetFor } from '../sim/game';
@@ -35,10 +35,10 @@ export class LevelMap {
 
   get canPlay(): boolean { return isOpen(this.progress, this.levels[this.chosen].id); }
 
-  /** Shows the map with this level chosen, or the furthest one open. */
+  /** Shows the map with this level chosen, or the next one to finish. */
   show(progress: Progress, chosen?: number): void {
     this.progress = progress;
-    this.chosen = chosen ?? this.levels.reduce((far, l, i) => (isOpen(progress, l.id) ? i : far), 0);
+    this.chosen = chosen ?? this.levels.findIndex(l => l.id === nextUp(progress, this.levels.map(o => o.id)));
     this.root.hidden = false;
     this.fill();
   }

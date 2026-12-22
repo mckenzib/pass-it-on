@@ -140,7 +140,7 @@ function hintFor(s: State): string {
   return tip ? (s.usedHere ? tip.after : tip.before) : '';
 }
 
-const LOCAL = new Set(['fire', 'gust', 'flame', 'tide']);
+const LOCAL = new Set(['fire', 'gust', 'flame', 'tide', 'rumble', 'strike']);
 /** Cannons, winds, flames and floods further off are seen but not heard. */
 const near = (z: number) => Math.abs(z - (game.player?.z ?? Infinity)) < 12;
 

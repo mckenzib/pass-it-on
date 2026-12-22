@@ -1,7 +1,7 @@
 // The music, as notes on a timetable: one tune, dressed differently for each world. Making the sound is up to audio.ts.
 import { FINALE } from './ending';
 
-export type Piece = 'map' | 'water' | 'ice' | 'lava' | 'ending';
+export type Piece = 'map' | 'water' | 'ice' | 'sky' | 'lava' | 'ending';
 export type Voice = 'box' | 'marimba' | 'bell' | 'pluck' | 'bass' | 'pad' | 'drum' | 'tick';
 /** `midi` is the pitch, 60 being middle C (0 for drums). `length` is in steps. `lead` marks the tune itself. */
 export interface Note { voice: Voice; midi: number; length: number; volume: number; lead?: boolean }
@@ -22,7 +22,7 @@ const CHORDS = [C, Am, G, G, C, Em, F, C, F, C, Dm, Am, F, Em, G, C];
 const darker = (n: number): number => ([4, 9, 11].includes(((n % 12) + 12) % 12) ? n - 1 : n);
 
 /** Beats a minute. The ending's is set so that the full tune comes in as the party starts. */
-export const PIECES: Record<Piece, number> = { map: 84, water: 108, ice: 72, lava: 126, ending: (HALF / BEATS) * 3600 / FINALE };
+export const PIECES: Record<Piece, number> = { map: 84, water: 108, ice: 72, sky: 92, lava: 126, ending: (HALF / BEATS) * 3600 / FINALE };
 export const tempoFor = (p: Piece): number => PIECES[p];
 export const endingStep = (tick: number): number => Math.floor(tick / FINALE * HALF);
 
@@ -52,6 +52,7 @@ export function notesAt(piece: Piece, step: number): Note[] {
     case 'map': sing('box', 1, 0.035); ripple('box', 1, 2, 0.011); break;
     case 'water': sing('marimba', 0, 0.045); bass([0, 4], 3, 0.04); off('pluck', 0.013); break;
     case 'ice': sing('bell', 1, 0.028); pad(0.009); if (bar % 2 && inBar === 6) add('bell', 84 + chord[2], 4, 0.01); break;
+    case 'sky': sing('box', 1, 0.034); ripple('pluck', 1, 1, 0.009); pad(0.009); bass([0], 6, 0.026); break;
     case 'lava':
       sing('pluck', 0, 0.032); bass([0, 3, 4, 6], 1, 0.045);
       if (inBar % 4 === 0) add('drum', 0, 1, 0.05);

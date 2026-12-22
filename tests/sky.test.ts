@@ -27,6 +27,16 @@ describe('updrafts', () => {
     for (let i = 0; i < 360; i++) { p.wait(1); most = Math.max(most, p.s.player!.y); expect(p.s.player!.y - p.s.bodies[0].y).toBeCloseTo(1, 1); }
     expect(most).toBeCloseTo(5, 1);
   });
+  test('a sleeper on the way up catches someone coming down on them', () => {
+    // At every moment of the rise, drop someone on them from high up. Nobody may fall through.
+    for (let wait = 6; wait < 70; wait++) {
+      const p = new Pilot(level).stay(0, -2.5).go(2.5, 3), b = p.s.bodies[0];
+      p.until(s => airLevel(s, draft) < 0.01).until(s => airLevel(s, draft) > 0.05).wait(wait);
+      Object.assign(p.s.player!, { x: 0, y: b.y + 2.3, z: -2.5, vx: 0, vy: -12, vz: 0, grounded: false });
+      p.wait(25);
+      expect(p.s.player!.y - b.y).toBeCloseTo(1, 1);
+    }
+  });
   test('two sleepers go up one on top of the other', () => {
     const p = new Pilot(level); p.s.family = 9; p.stay(0, -2.5);
     low(p); p.go(0, 0.2); p.go(0, -2.5, { jumpAt: q => q.y < 0.9 }).stay(0, -2.5);

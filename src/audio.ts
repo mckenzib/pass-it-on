@@ -76,6 +76,8 @@ export function play(e: GameEvent, world: World = 'water'): void {
     case 'gust': return rush(1.5, 0.11);
     case 'burn': return rush(0.7, 0.16, 2600, 4200);
     case 'flame': return rush(0.7, 0.07, 240, 620);
+    case 'rumble': return rush(0.9, 0.12, 70, 150);
+    case 'strike': rush(0.8, 0.2, 180, 900); return beep(1300, 0.16, 'square', 0.035, 80);
     case 'tide': return rush(2, 0.2, 90, 200);
     case 'won': return tune(523, 659, 784, 1047, 1319);
     case 'out': return tune(392, 330, 262, 196);

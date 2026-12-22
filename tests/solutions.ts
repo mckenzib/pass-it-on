@@ -1,3 +1,4 @@
+import { airLevel } from '../src/sim/sky';
 import type { Player } from '../src/sim/types';
 import type { Pilot } from './pilot';
 
@@ -66,6 +67,56 @@ function plug(p: Pilot, x: number, z: number): void {
   const b = p.s.bodies[p.s.bodies.length - 1];
   over(p, b, z - 2);
 }
+
+/** `count` sleepers in rising air, one on another, then a ride up and over a wall at z `face`, onto its top. */
+function float(p: Pilot, draft: number, count: number, face: number, start = 3.6, storm = -1): void {
+  const { box } = p.s.level.drafts![draft], z = (box.z0 + box.z1) / 2;
+  for (let k = 0; k <= count; k++) {
+    p.go(0, z + start);
+    if (k) { p.settled(draft); if (storm >= 0) p.struck(storm); p.go(0, z + 1.7); }
+    for (let up = 1; up <= k; up++) p.go(0, z, { jumpAt: q => q.y < box.y0 + up - 0.1 && q.z < z + 1.8 });
+    if (k < count) p.stay(0, z);
+  }
+  soar(p, draft, face);
+}
+/** From the back of a sleeper: waits for the top, then leaps to the far side of `face`. */
+function soar(p: Pilot, draft: number, face: number): void {
+  const d = p.s.level.drafts![draft];
+  p.until(s => airLevel(s, d) > d.box.y1 - 0.02).wait(3);
+  const from = p.s.player!.y;
+  p.go(0, face - 1.4, { jumpAt: q => q.y < from + 0.1 && q.y > from - 0.3 });
+}
+/** Leaps out to the sleeper rising out of the clouds in a gap, from z `edge`. */
+function hopTo(p: Pilot, draft: number, edge: number): void {
+  const { box } = p.s.level.drafts![draft], it = p.s.bodies.find(b => b.z < box.z1 && b.z > box.z0)!;
+  p.until(() => it.y < 0).until(() => it.y > box.y1 - 0.05).go(() => it.x, () => it.z, { jumpAt: from(edge) });
+}
+/** Boards the right-hand side of some scales, at x, and waits to be lifted by `up`. */
+function rise(p: Pilot, x: number, z: number, id: string, up: number): void { p.go(x, z + 3.2).go(x, () => z).until(s => s.tilt[id] > up - 0.01); }
+/** Up on the scales, one stops in mid-air by the wall at z `face`; the next goes up and over. */
+function ledge(p: Pilot, id: string, z: number, face: number, top: number): void {
+  rise(p, 2.3, z, id, 4.5);
+  p.go(2.3, face + 0.35, { jumpAt: () => true, stepAt: q => atTop(q) && q.z < face + 0.6 });
+  const b = p.s.bodies[p.s.bodies.length - 1];
+  rise(p, 2.3, z, id, 4.5);
+  p.go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(b.x, face - 1.4, { jumpAt: q => q.y < top - 0.1 });
+}
+/** Gets as far as z and stops there, or is struck on the way: either way, somebody sleeps up there. */
+function perch(p: Pilot, z: number): void { const { gen } = p.s; p.go(0, z); if (p.s.gen === gen) p.stop(); }
+/** Up a cliff at z `face` in a storm, on `steps` steps. Then one stops on top to take the lightning, and the next comes up. `back` brings each new person to the cliff. */
+function climbUnder(p: Pilot, storm: number, face: number, top: number, steps: number, back: () => void = () => {}, start = 0): void {
+  const first = p.s.bodies.length;
+  for (let k = 0; k <= steps + 1; k++) {
+    if (k) back();
+    // Nobody takes the lightning for the first one, who has to dash in from outside, at z `start`.
+    if (start && !k) p.go(0, start).struck(storm).go(0, face + 2); else p.go(0, face + 2).struck(storm);
+    for (const b of p.s.bodies.slice(first, first + steps)) p.go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 });
+    if (k < steps) p.go(0, face + 0.8, { jumpAt: () => true, stepAt: atTop });
+    else { p.go(0, face - 1.3, { jumpAt: q => q.y < top - 0.1 }); if (k === steps) perch(p, face - 6); }
+  }
+}
+/** Stops on a side of some scales, at x. */
+const weigh = (p: Pilot, x: number, z: number): void => { p.go(x, z + 3.2).go(x, z).stop(); };
 
 /** The fewest bodies I know of for each level. */
 export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
@@ -234,6 +285,99 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     }
     climb(p, 0, -114, 2, 17.5);
     p.go(-3, -117).lull(2).go(-2, -126).dash(0, -129).go(0, -133);
+  },
+  9: p => {
+    float(p, 0, 1, -10);
+    float(p, 1, 2, -30);
+    p.go(0, -36).go(0, -41.2, { jumpAt: from(-37) });
+    p.go(0, -36); hopTo(p, 2, -37); p.go(0, -45.6, { jumpAt: q => q.z < -41.6 && q.z > -42.3 });
+    p.go(0, -36); hopTo(p, 2, -37);
+    const far = p.s.bodies[p.s.bodies.length - 1];
+    p.go(() => far.x, () => far.z, { jumpAt: q => q.z < -41.6 && q.z > -42.3 }).go(0, -51.5, { jumpAt: q => q.z < -46 && q.z > -46.7 });
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -60).go(-1.4, -62.5);
+      p.wait(170); hop(p, [-1.4, -66.9], [1.2, -70.8]); p.go(0, -75.5, { jumpAt: q => q.z > -72 && q.z < -71 });
+      p.go(0, -77.6);
+      if (k) p.settled(4).go(0, -79.5);
+      for (let up = 1; up <= k; up++) p.go(0, -81.2, { jumpAt: q => q.y < 6 + up - 0.1 && q.z < -79.4 });
+      if (k < 2) p.stay(0, -81.2);
+    }
+    soar(p, 4, -83);
+    p.go(0, -89).go(0, -94, { jumpAt: from(-90) });
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -89); hopTo(p, 5, -90); p.go(0, -99.6, { jumpAt: q => q.z < -94.4 && q.z > -95.1 });
+      p.go(0, -103.6);
+      if (k) p.settled(6).go(0, -105.5);
+      for (let up = 1; up <= k; up++) p.go(0, -107.2, { jumpAt: q => q.y < 17 + up - 0.1 && q.z < -105.4 });
+      if (k < 2) p.stay(0, -107.2);
+    }
+    soar(p, 6, -109);
+    p.go(0, -118);
+  },
+  10: p => {
+    p.go(0, 1).struck(0); perch(p, -8);
+    p.go(0, -20);
+    climbUnder(p, 1, -33, 3.2, 1, () => {}, -25.8); p.go(0, -51.8);
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -54.5).passed(2);
+      let last = -56;
+      for (const b of p.s.bodies.filter(o => o.z < -56 && o.z > -70)) { p.go(0, b.z, { jumpAt: from(last) }); last = b.z; }
+      const out = last;
+      if (k < 2) p.go(0, -72, { jumpAt: from(out), stepAt: q => !q.grounded && q.z < out - 4.8 }); else p.go(0, -72, { jumpAt: from(out) });
+    }
+    p.go(0, -76.2).struck(3).go(0, -84.2).go(0, -86, { jumpAt: q => q.y < 5 }); if (p.s.player!.z < -84) p.stop();
+    p.go(0, -75).struck(3).go(0, -92, { jumpAt: q => q.y < 5 && q.z < -83 }); climbUnder(p, 3, -94, 8.4, 1, () => p.go(0, -92, { jumpAt: q => q.y < 5 && q.z < -83 })); p.go(0, -112);
+    float(p, 0, 2, -126, 3.6, 4);
+    perch(p, -134);
+    p.go(0, -120.6).settled(0).struck(4).go(0, -122.5);
+    for (let up = 1; up <= 2; up++) p.go(0, -124.2, { jumpAt: q => q.y < 8.4 + up - 0.1 && q.z < -122.4 });
+    soar(p, 0, -126); p.go(0, -146.5);
+  },
+  11: p => {
+    p.go(-2.3, -3).go(-2.3, -9.5, { jumpAt: from(-4) }).stop();
+    p.go(2.3, -3).go(2.3, -9, { jumpAt: from(-4) }).go(2.3, -16.5, { jumpAt: from(-11.8) });
+    weigh(p, -3.2, -29.2); weigh(p, -1.6, -29.2);
+    rise(p, 2.3, -29.2, 'two', 4.5); p.go(2.3, -33.5, { jumpAt: q => q.y < 14.3 });
+    for (const x of [-3.4, -2.3, -1.2]) { p.go(x, -44); weigh(p, x, -52.2); }
+    p.go(2.3, -44); rise(p, 2.3, -52.2, 'three', 8); p.go(2.3, -56.5, { jumpAt: q => q.y < 18.2 });
+    p.go(0, -61).go(0, -70, { jumpAt: from(-62), stepAt: q => !q.grounded && q.z < -66.8 });
+    const first = p.s.bodies[p.s.bodies.length - 1], out = (x: number) => { p.go(0, -61).go(first.x, first.z, { jumpAt: from(-62) }).go(x, -72.2, { jumpAt: q => q.z > -68.4 && q.z < first.z }); };
+    out(-2.3); p.stop();
+    out(2.3); p.go(2.3, -80, { jumpAt: from(-74.4), stepAt: q => !q.grounded && q.z < -78.8 });
+    const next = p.s.bodies[p.s.bodies.length - 1];
+    out(2.3); p.go(2.3, next.z, { jumpAt: from(-74.4) }).go(2.3, -84, { jumpAt: q => q.y < 20.3 });
+    weigh(p, -3.2, -94.2); weigh(p, -1.6, -94.2);
+    ledge(p, 'five', -94.2, -96.6, 28.8);
+    p.go(0, -106.5);
+  },
+  12: p => {
+    const out = () => { p.go(-1.4, -4.5).wait(170); hop(p, [-1.4, -8.9], [1.2, -12.8]); p.go(0, -16.4, { jumpAt: q => q.z > -14 && q.z < -13 }); };
+    out(); climbUnder(p, 0, -26, 6.2, 1, out, -18.6); p.go(0, -44);
+    p.go(0, -48).go(0, -53.1, { jumpAt: from(-49) });
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -48); hopTo(p, 0, -49); p.go(0, -58.6, { jumpAt: q => q.z < -53.5 && q.z > -54.2 });
+      p.go(0, -62.6);
+      if (k) p.settled(1).go(0, -64.5);
+      for (let up = 1; up <= k; up++) p.go(0, -66.2, { jumpAt: q => q.y < 9.8 + up - 0.1 && q.z < -64.4 });
+      if (k < 2) p.stay(0, -66.2);
+    }
+    soar(p, 1, -68);
+    weigh(p, -3.2, -79.2); weigh(p, -1.6, -79.2);
+    const up = () => { p.go(2.3, -74.8).struck(1); rise(p, 2.3, -79.2, 'low', 4.5); p.go(2.3, -83.4, { jumpAt: q => q.y < 24.3 }); };
+    const { gen } = p.s;
+    up(); if (p.s.gen === gen) perch(p, -88);
+    up(); p.go(0, -98.5);
+    for (let k = 0; k <= 2; k++) {
+      p.go(0, -99.6).passed(2);
+      let last = -101;
+      for (const b of p.s.bodies.filter(o => o.z < -101 && o.z > -115)) { p.go(0, b.z, { jumpAt: from(last) }); last = b.z; }
+      const edge = last;
+      if (k < 2) p.go(0, -117, { jumpAt: from(edge), stepAt: q => !q.grounded && q.z < edge - 4.8 }); else p.go(0, -117, { jumpAt: from(edge) });
+    }
+    float(p, 2, 1, -128);
+    const again = () => { p.go(0, -122.6).settled(2).go(0, -124.5).go(0, -126.2, { jumpAt: q => q.y < 25.4 && q.z < -124.4 }); soar(p, 2, -128); };
+    weigh(p, -3.2, -137.2); again(); weigh(p, -1.6, -137.2); again();
+    rise(p, 2.3, -137.2, 'high', 4.5); p.go(2.3, -141.5, { jumpAt: q => q.y < 36 }).go(0, -149.5);
   },
   13: p => {
     cross(p, 0, -4, -18.5, 2);
