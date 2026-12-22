@@ -2,8 +2,9 @@ import { chime, areSoundsOn, hush, isMusicOn, music, play, recordMusic, setMusic
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { allDone, browserStore, loadProgress, saveMusic, saveSounds, saveResult, saveResume } from './progress';
+import { allDone, browserStore, loadProgress, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
+import { NEWS, newsFor } from './news';
 import { endingStep, type Piece } from './music';
 import { drawEnding, tickEnding } from './render/ending';
 import { drawReplay } from './render/replay';
@@ -32,6 +33,7 @@ let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
 
 const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); }, () => { wakeAudio(); openEnding(); });
+let news = newsFor(progress);       // on show over the title until it is waved away
 let showAgain = (): void => {};     // the panel on show, in case the controls in use change
 // Redrawn a moment later, so the press that switched controls still lands on the button it was meant for.
 const pads = new Pads(() => setTimeout(() => { if (mode === 'title' || mode === 'paused' || mode === 'result') showAgain(); map.refresh(); }, 250));
@@ -112,8 +114,17 @@ function pause(): void {
   enter('paused');
   (showAgain = screens.pause)();
 }
+function showTitle(): void {
+  (showAgain = () => (news.length ? screens.news(news) : screens.title(LEVELS[waitingLevel()]?.name)))();
+}
+function closeNews(): void {
+  news = [];
+  progress = saveNews(progress, NEWS.length, store);
+  showTitle();
+}
 function confirm(): void {
   wakeAudio();
+  if (mode === 'title' && news.length) { closeNews(); return; }
   if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
@@ -216,7 +227,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   fx.addEventListener('click', toggleSounds);
   showSwitches();
   const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
-  const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
+  const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'title' && news.length) closeNews(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
     pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
@@ -233,7 +244,8 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) pause(); });
-  (showAgain = () => screens.title(LEVELS[waitingLevel()]?.name))();
+  if (!news.length && progress.news !== NEWS.length) progress = saveNews(progress, NEWS.length, store);      // a new player starts up to date
+  showTitle();
   requestAnimationFrame(frame);
 }
 

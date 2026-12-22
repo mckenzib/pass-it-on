@@ -43,6 +43,8 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano. Made harder o
 
 **Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 18 to 38 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
 
+**What's new:** the first time someone who has played before opens a version with news, the title tells them once. After several updates it shows them together, newest first, three at most. New players never see it. Add news to the end of `src/news.ts`, and only for changes a player would notice.
+
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 
 **Ending:** the lava cools, the beacons light one by one from the Volcano back to First Steps, and everyone who stayed behind wakes and leaps to a party. The last words give the player's own total: "94 stayed behind. Nobody was left behind." It can be skipped, and watched again from the last island on the map. Afterwards the family lives on the islands.

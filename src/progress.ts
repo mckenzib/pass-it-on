@@ -4,7 +4,7 @@ import type { Body, Place } from './sim/types';
 /** A level left part way, at its last checkpoint. `run` is the recording up to there, if it was recorded from the start. */
 export interface Resume extends Place { level: number; run?: Run }
 /** `best` is the fewest who stayed behind in each finished level. */
-export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null }
+export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null; /** How many pieces of news they have seen. */ news?: number }
 
 const KEY = 'pass-it-on-v2';
 const OLD_KEY = 'pass-it-on-v1';           // held how many were left of one family, three more than the level needs
@@ -37,6 +37,8 @@ export function loadProgress(store: Storage | null, targets: Record<number, numb
   try {
     const now = store?.getItem(KEY), saved: unknown = JSON.parse(now ?? store?.getItem(OLD_KEY) ?? 'null');
     if (typeof saved !== 'object' || saved === null) return p;
+    const { news } = saved as { news?: unknown };
+    if (count(news)) p.news = news;
     const { best, muted, sounds, music, layout } = saved as { layout?: unknown; best?: unknown; muted?: unknown; sounds?: unknown; music?: unknown };
     p.resume = resumeFrom((saved as { resume?: unknown }).resume);
     const before = layout !== LAYOUT;
@@ -65,6 +67,7 @@ export function saveResult(p: Progress, level: number, behind: number, store: St
   return save({ ...p, best: { ...p.best, [level]: Math.min(behind, p.best[level] ?? Infinity) } }, store);
 }
 export const saveResume = (p: Progress, resume: Resume | null, store: Storage | null): Progress => save({ ...p, resume }, store);
+export const saveNews = (p: Progress, news: number, store: Storage | null): Progress => save({ ...p, news }, store);
 export const saveSounds = (p: Progress, sounds: boolean, store: Storage | null): Progress => save({ ...p, sounds }, store);
 export const saveMusic = (p: Progress, music: boolean, store: Storage | null): Progress => save({ ...p, music }, store);
 export const isOpen = (p: Progress, level: number): boolean => level === 1 || p.best[level - 1] !== undefined;
