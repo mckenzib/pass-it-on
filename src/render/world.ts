@@ -6,7 +6,7 @@ import { jetLength, jetNow, jetSoon, tideLevel } from '../sim/fire';
 import { islandAt } from '../ending';
 import { ferryBox } from '../sim/movers';
 import { below } from '../sim/physics';
-import type { Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
+import type { Body, Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
 import { BALL, camera, chain, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, turnY, turnZ, type Look, type Mat, type Mesh, type V3 } from './engine';
 import { calm, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
 
@@ -21,7 +21,7 @@ const COLD_EVENING: Look = { ...COLD, top: hex('#5a6cc4'), low: hex('#f6d9e4'), 
 const HOT: Look = { top: hex('#5d4596'), low: hex('#ffbe8a'), fog: hex('#f0a07c'), light: [1.42, 1.1, 0.9], ambient: 0.6, sun: norm([-0.55, 0.8, 0.5]), haze: 0.0085, gloss: 0.4 };
 const HOT_EVENING: Look = { ...HOT, top: hex('#43307e'), low: hex('#ff946b'), fog: hex('#d97762'), light: [1.4, 0.98, 0.86] };
 export const HOT_NIGHT: Look = { ...HOT, top: hex('#1d1a4c'), low: hex('#c4536a'), fog: hex('#8a4462'), light: [1.2, 0.95, 1], ambient: 0.75 };
-const lookOf = (l: Level): Look => (l.world === 'lava' ? (l.time === 'night' ? HOT_NIGHT : l.time === 'sunset' ? HOT_EVENING : HOT) : l.world !== 'ice' ? MORNING : l.time === 'morning' ? COLD : COLD_EVENING);
+export const lookOf = (l: Level): Look => (l.world === 'lava' ? (l.time === 'night' ? HOT_NIGHT : l.time === 'sunset' ? HOT_EVENING : HOT) : l.world !== 'ice' ? MORNING : l.time === 'morning' ? COLD : COLD_EVENING);
 export const SEAS: Record<World, [V3, V3]> = { water: [hex('#0f7fb5'), hex('#1fb5c9')], ice: [hex('#174f86'), hex('#3d8fb8')], lava: [hex('#6e1c1c'), hex('#ff5a14')] };
 /** The sea all round, whatever it is made of. */
 const sea = (w: World, z: number): void => put(FLOOR, chain(move(0, SEA, z - 60), scale(220, 1, 190)), SEAS[w][0], { top: SEAS[w][1], sea: true, emit: w === 'lava' ? 1 : 0, noShadow: true });
@@ -137,7 +137,7 @@ export function tickView(s: State, events: GameEvent[]): void {
 
 // ---- Drawing ----
 /** Fade whatever stands between the camera and the person being followed. */
-function seeThrough(blocks: Block[], q: Vec3): void {
+function seeThrough(blocks: Block[], q: Vec3, whole: boolean): void {
   const a = camera.eye, b: V3 = [q.x, q.y + 0.6, q.z];
   for (const block of blocks) {
     const { box } = block;
@@ -147,7 +147,7 @@ function seeThrough(blocks: Block[], q: Vec3): void {
       t0 = Math.max(t0, Math.min(m, n)); t1 = Math.min(t1, Math.max(m, n));
     }
     const underfoot = box.y1 <= q.y + 0.1;
-    block.fade = mix(block.fade, t0 < t1 && !underfoot ? 0.28 : 1, 0.15);
+    block.fade = mix(block.fade, t0 < t1 && !underfoot && !whole ? 0.28 : 1, 0.15);
   }
 }
 
@@ -189,12 +189,12 @@ function thinIce(s: State, stage: Stage): void {
 export const mixed = (a: V3, b: V3, t: number): V3 => a.map((v, i) => mix(v, b[i], t)) as V3;
 
 /** Vents and flame throwers: smoking before they light, and stopped short by whoever is in the way. */
-function flames(s: State, clock: number, q: Vec3): void {
+function flames(s: State, clock: number, q: Vec3, whole: boolean): void {
   const { jets } = s.level;
   if (!jets?.length) return;
   const solids = solidsOf(s), t = calm ? clock * 0.3 : clock;
   jets.forEach((j, n) => {
-    if (j.z > q.z + 10 || j.z < q.z - 60) return;
+    if (!whole && (j.z > q.z + 10 || j.z < q.z - 60)) return;
     const up = j.way === 'up', way = up ? 0 : j.way as number, far = jetLength(j, solids), lit = jetNow(s, j), soon = jetSoon(s, j);
     if (up) {
       put(BUTTON_BASE, chain(move(j.x, j.y - 0.02, j.z), scale(0.46, 0.7, 0.46)), COAL, { noShadow: true });
@@ -229,10 +229,10 @@ export function embers(clock: number, q: Vec3): void {
   }
 }
 /** Streaks of snow, thin as a gust builds and thick while it blows. */
-function wind(s: State, clock: number, q: Vec3): void {
+function wind(s: State, clock: number, q: Vec3, whole: boolean): void {
   for (const w of s.level.winds ?? []) {
     const { box } = w, power = windNow(s, w) || windSoon(s, w) * 0.4;
-    if (!power || box.z0 > q.z + 8 || box.z1 < q.z - 45) continue;
+    if (!power || (!whole && (box.z0 > q.z + 8 || box.z1 < q.z - 45))) continue;
     const wide = box.x1 - box.x0 + 8, deep = box.z1 - box.z0, way = Math.sign(w.push);
     for (let i = 0; i < deep * 9 * power; i++) {
       const u = (i * 0.618 + clock * (0.9 + (i % 5) * 0.13) * (calm ? 0.4 : 1)) % 1, x = way * (u - 0.5) * wide, y = box.y0 + 0.25 + ((i * 0.377) % 1) * 4.5, z = box.z0 + ((i * 0.7549) % 1) * deep;
@@ -255,9 +255,10 @@ function volcano(x: number, y: number, z: number, r: number, clock: number): voi
   for (let k = 0; k < 5; k++) { const u = (k / 5 + clock * (calm ? 0.01 : 0.05)) % 1; puff(x + u * 1.6, y + r * 1.5 + u * 5, z, 0.4 + u * 0.9, SMOKE, 0.5 * (1 - u)); }
 }
 export const PUFFS = [[0, 0, 1.1], [-1, -0.2, 0.8], [1, -0.25, 0.75], [0.45, 0.35, 0.8], [-0.5, 0.25, 0.7]];
-function scenery(s: State, clock: number, q: Vec3): void {
+/** Everything but the people. Only what is near q is drawn in full, unless the `whole` level is in view. */
+export function scenery(s: State, clock: number, q: Vec3, whole = false): void {
   const { level } = s, stage = stageFor(level), world = level.world ?? 'water', ground = GROUND[world];
-  seeThrough([...stage.blocks, ...stage.gates.map(g => g.block)], q);
+  seeThrough([...stage.blocks, ...stage.gates.map(g => g.block)], q, whole);
   for (const b of stage.blocks) for (const p of b.parts) put(p.m, p.at, p.side, { top: p.top, alpha: b.fade, gloss: p.gloss });
   for (const g of stage.gates) {
     const [x, y, z] = middle(g.block.box), sink = (s.gateOpen[g.button] ?? 0) * (g.block.box.y1 - g.block.box.y0 + 0.2);
@@ -273,12 +274,12 @@ function scenery(s: State, clock: number, q: Vec3): void {
     put(ISLE, chain(move(i.x, SEA - 0.4, i.z), scale(i.r, i.h, i.r)), ground.side, { top: ground.cap });
     if (world === 'lava' && i.h > 3) volcano(i.x, SEA - 0.4 + i.h, i.z, i.r * 0.6, clock); else grow(world, clock, i.x - i.r * 0.3, SEA - 0.4 + i.h, i.z, 1.3);
   }
-  for (const [x, y, z, size] of level.trees) if (z < q.z + 4) grow(world, clock, x, y, z, size);
+  for (const [x, y, z, size] of level.trees) if (whole || z < q.z + 4) grow(world, clock, x, y, z, size);
   for (const at of stage.spikes) put(SPIKE, at, CORAL, { top: WHITE, gloss: 0.9 });
 
   thinIce(s, stage);
-  wind(s, clock, q);
-  flames(s, clock, q);
+  wind(s, clock, q, whole);
+  flames(s, clock, q, whole);
   if (world === 'ice') snowfall(clock, q); else if (world === 'lava') embers(clock, q);
 
   (level.ferries ?? []).forEach((f, i) => {
@@ -327,16 +328,17 @@ function scenery(s: State, clock: number, q: Vec3): void {
   else glow(b.x, b.y + 2, b.z, 1.6 + (calm ? 0 : Math.sin(clock * 3) * 0.3), GOLD, 0.35);
 }
 
-function bodies(s: State, clock: number): void {
-  for (const b of s.bodies) {
-    const bob = b.kind === 'float' && !calm ? Math.sin(clock * 1.6 + b.x) * 0.04 : 0;
-    const settling = Math.max(0, b.dropFrom) * Math.max(0, 1 - b.age / 10) ** 2;
-    person(clock, b.x, b.y + bob + settling, b.z, 0, b.kind === 'burnt' || (b.kind === 'float' && s.level.world === 'lava') ? tint(colourOf(b.gen), c => mix(c, 0.06, 0.55)) : tint(colourOf(b.gen), c => mix(c, 0.42, 0.35)), { asleep: true, squash: Math.max(0, 0.3 - b.age * 0.02) * Math.cos(b.age * 0.4) });
-    if (b.kind === 'stay' && b.age < 60) glow(b.x, b.y + 0.5, b.z, 2, colourOf(b.gen), 0.6 * (1 - b.age / 60));
-  }
+export function bodies(s: State, clock: number): void {
+  for (const b of s.bodies) body(s, clock, b);
+}
+export function body(s: State, clock: number, b: Body, alpha = 1): void {
+  const bob = b.kind === 'float' && !calm ? Math.sin(clock * 1.6 + b.x) * 0.04 : 0;
+  const settling = Math.max(0, b.dropFrom) * Math.max(0, 1 - b.age / 10) ** 2;
+  person(clock, b.x, b.y + bob + settling, b.z, 0, b.kind === 'burnt' || (b.kind === 'float' && s.level.world === 'lava') ? tint(colourOf(b.gen), c => mix(c, 0.06, 0.55)) : tint(colourOf(b.gen), c => mix(c, 0.42, 0.35)), { asleep: true, squash: Math.max(0, 0.3 - b.age * 0.02) * Math.cos(b.age * 0.4), alpha });
+  if (b.kind === 'stay' && b.age < 60) glow(b.x, b.y + 0.5, b.z, 2, colourOf(b.gen), 0.6 * (1 - b.age / 60));
 }
 
-function player(s: State, clock: number): void {
+export function player(s: State, clock: number): void {
   const p = s.player!, floor = below(p, solidsOf(s)), moving = Math.hypot(p.vx, p.vz), col = colourOf(s.gen);
   if (floor > -50) put(RING, chain(move(p.x, Math.max(floor, SEA) + 0.04, p.z), scale(0.52)), p.grounded ? WHITE : INK, { alpha: p.grounded ? 0.3 : 0.75, noShadow: true });
   else put(RING, chain(move(p.x, SEA + 0.1, p.z), scale(0.52)), WHITE, { alpha: 0.8, noShadow: true });
@@ -345,7 +347,7 @@ function player(s: State, clock: number): void {
   person(clock, p.x, p.y, p.z, turn, col, { squash: squash + pop * 0.7, walk: p.grounded ? Math.min(1, moving / SPEED) : 0, flame: true });
 }
 
-function party(s: State, clock: number): void {
+export function party(s: State, clock: number): void {
   const b = s.level.beacon, n = PARTY;
   for (let i = 0; i < n; i++) {
     if (wonTicks <= i * 5) continue;
@@ -364,8 +366,8 @@ function focus(s: State): Vec3 {
   return s.bodies[s.bodies.length - 1] ?? s.level.spots[s.spot];
 }
 
-export function aim(eye: V3, at: V3): void {
-  const k = snap ? 1 : 0.09;
+export function aim(eye: V3, at: V3, speed = 0.09): void {
+  const k = snap ? 1 : speed;
   snap = false;
   for (let i = 0; i < 3; i++) { camera.eye[i] = mix(camera.eye[i], eye[i], k); camera.at[i] = mix(camera.at[i], at[i], k); }
 }

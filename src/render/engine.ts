@@ -228,6 +228,8 @@ export const puff = (x: number, y: number, z: number, size: number, col: V3, a =
 
 export const camera: { eye: V3; at: V3 } = { eye: [0, 6, 12], at: [0, 0, 0] };
 
+/** How much the camera sees up and down, in radians. */
+export const fieldOfView = (aspect: number): number => (aspect < 1.2 ? 1.12 : 0.9);
 const pace = new Pace();
 let seen: Mat | null = null;
 /** Where a point was on the page in the last picture drawn. */
@@ -246,7 +248,7 @@ export function render(look: Look, focus: V3, time: number): void {
   const canvas = gl.canvas as HTMLCanvasElement, dpr = Math.min(devicePixelRatio || 1, 1.75) * pace.sharpness;
   const w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const aspect = w / h, fov = aspect < 1.2 ? 1.12 : 0.9, V = lookAt(camera.eye, camera.at), VP = mul(perspective(fov, aspect, 0.2, 420), V.m);
+  const aspect = w / h, fov = fieldOfView(aspect), V = lookAt(camera.eye, camera.at), VP = mul(perspective(fov, aspect, 0.2, 420), V.m);
   seen = VP;
   const c = tint(focus, x => Math.round(x * 4) / 4), LP = mul(ortho(30, 1, 130), lookAt([0, 1, 2].map(i => c[i] + look.sun[i] * 60) as V3, c).m);
 

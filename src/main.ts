@@ -6,7 +6,9 @@ import { allDone, browserStore, loadProgress, saveMusic, saveSounds, saveResult,
 import { startEngine } from './render/engine';
 import { endingStep, type Piece } from './music';
 import { drawEnding, tickEnding } from './render/ending';
+import { drawReplay } from './render/replay';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
+import { filmOf, Projector, type Film } from './replay';
 import { Recorder } from './run';
 import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
@@ -18,14 +20,14 @@ import { screens, type Do } from './ui/screens';
 const TICK = 1 / 60, MAX_CATCH_UP = 0.1;
 const RETRY_TICKS = 26;            // after the last of a family, the next sets out within half a second
 const PARTY_TICKS = 156;           // time to enjoy the beacon before the result
-type Mode = 'title' | 'map' | 'play' | 'paused' | 'result' | 'ending';
+type Mode = 'title' | 'map' | 'play' | 'paused' | 'result' | 'replay' | 'ending';
 
 const store = browserStore(), keyboard = new Keyboard();
 let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, targetFor(l)])));
 // A place from an older layout of a level may no longer exist.
 if (progress.resume && !(LEVELS.find(l => l.id === progress.resume!.level)?.spots[progress.resume.spot])) progress = { ...progress, resume: null };
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
-let recorder = new Recorder();
+let recorder = new Recorder(), film: Film | null = null, projector: Projector | null = null, quiet = 0;
 let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
 
@@ -82,6 +84,27 @@ function tickEnd(): void {
 function skipEnding(): void {
   if (endTick < FINALE - 1) { endTick = FINALE - 1; jumpMusic = true; resetView(); } else openMap();
 }
+const REPLAY_SOUNDS = new Set(['stay', 'lost', 'checkpoint']);
+function watch(): void {
+  if (mode !== 'result' || !film) return;
+  resetView();
+  projector = new Projector(film);
+  quiet = 0;
+  enter('replay');
+}
+function tickReplay(): void {
+  const p = projector!;
+  if (p.done) { endReplay(); return; }
+  const events = p.next(), won = events.find(e => e.type === 'won'), heard = won ?? (quiet-- <= 0 ? events.find(e => REPLAY_SOUNDS.has(e.type)) : undefined);
+  if (heard) { play(heard, p.state.level.world); quiet = 5; }
+  tickView(p.state, events);
+}
+function endReplay(): void {
+  projector = null;
+  resetView();
+  enter('result');
+  showAgain();
+}
 function pause(): void {
   if (mode !== 'play' || game.status !== 'play') return;
   enter('paused');
@@ -93,6 +116,7 @@ function confirm(): void {
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
   else if (mode === 'result') { if (current + 1 < LEVELS.length) start(current + 1); else if (finished()) openEnding(); else openMap(current); }
+  else if (mode === 'replay') endReplay();
   else if (mode === 'ending') skipEnding();
 }
 
@@ -132,7 +156,8 @@ function tick(): void {
   if (game.status === 'won') {
     enter('result');
     const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1;
-    (showAgain = () => screens.won(behind, target, ticks, last, last && finished()))();
+    film = filmOf(game.level, recorder.run, behind, ticks);
+    (showAgain = () => screens.won(behind, target, ticks, last, last && finished(), film !== null))();
   } else {
     game = carryOn(game);
     recorder.nextPart();
@@ -157,11 +182,12 @@ function frame(now: number): void {
   for (; owed >= TICK; owed -= TICK) {
     if (mode === 'paused') continue;
     clock += TICK;
-    if (mode === 'play') tick(); else if (mode === 'result') tickView(game, []); else if (mode === 'ending') tickEnd();
+    if (mode === 'play') tick(); else if (mode === 'result') tickView(game, []); else if (mode === 'replay') tickReplay(); else if (mode === 'ending') tickEnd();
   }
-  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else if (mode === 'ending') drawEnding(endTick, clock, WORLDS); else drawGame(game, clock);
-  screens.hud(mode === 'title' || mode === 'map' || mode === 'ending' ? null : game);
+  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else if (mode === 'ending') drawEnding(endTick, clock, WORLDS); else if (mode === 'replay') drawReplay(projector!, clock); else drawGame(game, clock);
+  screens.hud(mode === 'title' || mode === 'map' || mode === 'replay' || mode === 'ending' ? null : game);
   if (mode === 'ending') screens.words(showing(endTick, endingTotal(progress.best)), endTick < FINALE ? 'Press space to skip' : endTick > FINALE + 300 ? 'Press space for the map' : '');
+  if (mode === 'replay') screens.words([], 'Press space to skip');
   screens.note(mode === 'play' ? familyNote(game) : '');
   screens.hint(mode === 'play' ? hintFor(game) : '');
   pads.draw(mode === 'play' && game.status === 'play');
@@ -188,9 +214,9 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   fx.addEventListener('click', toggleSounds);
   showSwitches();
   const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
-  const back = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
+  const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
-    pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, back,
+    pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
     choose: way => { if (mode === 'map') map.choose(map.chosen + way); },
   });
@@ -198,9 +224,9 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     const what = (e.target as HTMLElement).dataset.do as Do | undefined;
     if (!what) { confirm(); return; }
     wakeAudio();
-    if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else back();
+    if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else back();
   });
-  document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending') confirm(); });
+  document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) pause(); });
@@ -213,5 +239,5 @@ if (import.meta.env.DEV) {
   const wanted = LEVELS.findIndex(l => l.id === Number(new URLSearchParams(location.search).get('level')));   // ?level=9 goes straight to it
   if (wanted >= 0) start(wanted);
   if (location.search === '?ending') openEnding();
-  Object.assign(window, { debug: { recordMusic, start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
+  Object.assign(window, { debug: { recordMusic, start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, get projector() { return projector; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }
