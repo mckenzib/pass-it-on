@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { LEVELS } from '../src/levels';
+import { loadProgress, saveResume } from '../src/progress';
 import { playRun, Recorder, unpack } from '../src/run';
-import { familySize, targetFor } from '../src/sim/game';
+import { carryOn, familySize, placeOf, step, targetFor } from '../src/sim/game';
 import type { Input } from '../src/sim/types';
 import { lossThenSolved, solved } from './runs';
 
@@ -49,4 +50,23 @@ test('a family that runs out before a checkpoint is played back too', () => {
   const l = LEVELS[0], { run, s } = lossThenSolved(l);
   expect(run).toHaveLength(2);
   expect(playRun(l, run)).toMatchObject({ status: 'won', gen: familySize(l, 0) + targetFor(l), tick: s.tick });
+});
+
+test.each([3, 5, 6, 8, 12])('level %i, left at each checkpoint and reloaded, plays back as one run', id => {
+  const l = LEVELS.find(o => o.id === id)!, { run } = solved(l), inputs = unpack(run[0])!;
+  for (let spot = 1; spot < l.spots.length; spot++) {
+    let r = new Recorder(), s = carryOn({ level: l, spot: 0, gen: 0, tick: 0, kept: [] });
+    for (const i of inputs) { r.add(i); step(s, i); if (s.spot === spot) break; }
+    let text = '';
+    const store = { getItem: () => text || null, setItem: (_: string, v: string) => { text = v; } } as unknown as Storage;
+    saveResume(loadProgress(store), { level: id, ...placeOf(s), run: r.run! }, store);
+    const place = loadProgress(store).resume!;
+    s = carryOn({ ...place, level: l }); r = new Recorder(place.run); r.nextPart();
+    // Then the next family is used up, one step at a time, and another sets out.
+    for (let t = 1; s.status === 'play' && t < 9000; t++) { const i = { ...still, z: t % 60 < 40 ? -1 : 0, step: t % 60 === 50 } as Input; r.add(i); step(s, i); }
+    expect(s.status).toBe('lost');
+    s = carryOn(s); r.nextPart();
+    for (let t = 0; t < 30; t++) { r.add(still); step(s, still); }
+    expect(playRun(l, r.run!)).toEqual(s);
+  }
 });

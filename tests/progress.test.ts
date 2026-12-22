@@ -77,6 +77,11 @@ describe('when the fire levels got harder', () => {
     expect(loadProgress(old({ level: 8, spot: 2, gen: 4, tick: 900, kept: [body] }), targets).resume!.kept).toHaveLength(1);
   });
 
+  test('a recording made on the old layout is dropped too', () => {
+    expect(loadProgress(old({ level: 9, spot: 2, gen: 4, tick: 900, kept: [body], run: ['E900'] }), targets).resume!.run).toBeUndefined();
+    expect(loadProgress(old({ level: 8, spot: 2, gen: 4, tick: 900, kept: [body], run: ['E900'] }), targets).resume!.run).toEqual(['E900']);
+  });
+
   test('a place in a new fire level keeps its bodies', () => {
     const store = memory();
     saveResume(loadProgress(store, targets), { level: 9, spot: 2, gen: 4, tick: 900, kept: [body] }, store);
@@ -96,6 +101,23 @@ describe('carrying on after a reload', () => {
     expect(loadProgress(store).resume).toEqual(at);
     saveResume(p, null, store);
     expect(loadProgress(store)).toEqual({ best: { 1: 6 }, sounds: false, music: true, resume: null });
+  });
+
+  const reloaded = (resume: unknown) => loadProgress(memory({ [KEY]: JSON.stringify({ best: {}, resume, layout: 2 }) })).resume;
+
+  test('the recording of the run so far is kept with the place', () => {
+    expect(reloaded({ ...at, run: ['E600', 'B3'] })).toEqual({ ...at, run: ['E600', 'B3'] });
+    expect(reloaded(at)!.run).toBeUndefined();
+  });
+
+  test.each([[['!']], ['E6'], [[5]], [[]], [null]])('a damaged recording %j is dropped, but not the place', run => {
+    expect(reloaded({ ...at, run })).toEqual(at);
+  });
+
+  test('a body that was still sliding or falling goes on doing so', () => {
+    const moving = { ...body, glide: { vx: 3, vz: -1 }, fall: 2 };
+    expect(reloaded({ ...at, kept: [moving] })!.kept).toEqual([moving]);
+    expect(reloaded({ ...at, kept: [{ ...body, glide: { vx: 'x', vz: 1 }, fall: 'x' }] })!.kept).toEqual([body]);
   });
 
   test.each([

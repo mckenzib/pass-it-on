@@ -7,6 +7,7 @@ import { startEngine } from './render/engine';
 import { endingStep, type Piece } from './music';
 import { drawEnding, tickEnding } from './render/ending';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
+import { Recorder } from './run';
 import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
 import { familyNote } from './ui/family';
@@ -24,6 +25,7 @@ let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, tar
 // A place from an older layout of a level may no longer exist.
 if (progress.resume && !(LEVELS.find(l => l.id === progress.resume!.level)?.spots[progress.resume.spot])) progress = { ...progress, resume: null };
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
+let recorder = new Recorder();
 let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
 
@@ -46,9 +48,10 @@ function enter(next: Mode): void {
 function start(level: number, fresh = false): void {
   current = level;
   const place = progress.resume;
+  recorder = new Recorder();
   if (place?.level !== LEVELS[level].id) game = createGame(LEVELS[level]);
   else if (fresh) { game = createGame(LEVELS[level]); progress = saveResume(progress, null, store); }
-  else game = carryOn({ ...place, level: LEVELS[level] });
+  else { game = carryOn({ ...place, level: LEVELS[level] }); recorder = new Recorder(place.run ?? null); recorder.nextPart(); }
   note = { text: '', ticks: 0 }; waiting = 0;
   resetView();
   enter('play');
@@ -111,14 +114,16 @@ function readControls(): Input {
 
 function tick(): void {
   if (note.ticks > 0) note.ticks--;
-  const events = step(game, script.shift() ?? readControls());
+  const input = script.shift() ?? readControls();
+  if (game.status === 'play') recorder.add(input);
+  const events = step(game, input);
   const heard = new Set<string>();      // a whole row of vents lights with one sound
   for (const e of events) {
     if (!LOCAL.has(e.type) || (near(e.z) && !heard.has(e.type))) { play(e, game.level.world); heard.add(e.type); }
     if (e.type === 'refused') note = { text: 'Not here. The next one needs room to arrive.', ticks: 120 };
     if (e.type === 'checkpoint') note = { text: 'Checkpoint! Here’s a fresh family.', ticks: 90 };
     if (e.type === 'out') waiting = RETRY_TICKS;
-    if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) progress = saveResume(progress, { level: game.level.id, ...placeOf(game) }, store);
+    if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) progress = saveResume(progress, { level: game.level.id, ...placeOf(game), run: recorder.run ?? undefined }, store);
     if (e.type === 'won') progress = saveResume(progress, null, store);
     if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.gen, store); }
   }
@@ -130,6 +135,7 @@ function tick(): void {
     (showAgain = () => screens.won(behind, target, ticks, last, last && finished()))();
   } else {
     game = carryOn(game);
+    recorder.nextPart();
     resetView();
     enter('play');
     note = { text: 'That was everyone, so a new family sets out from here. You’ve got this!', ticks: 180 };

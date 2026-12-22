@@ -1,7 +1,8 @@
+import { unpack, type Run } from './run';
 import type { Body, Place } from './sim/types';
 
-/** A level left part way, at its last checkpoint. */
-export interface Resume extends Place { level: number }
+/** A level left part way, at its last checkpoint. `run` is the recording up to there, if it was recorded from the start. */
+export interface Resume extends Place { level: number; run?: Run }
 /** `best` is the fewest who stayed behind in each finished level. */
 export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null }
 
@@ -19,14 +20,16 @@ const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) 
 function bodyFrom(v: unknown): Body | null {
   const b = v as Partial<Body> | null;
   if (!b || ![b.x, b.y, b.z].every(Number.isFinite) || !count(b.gen) || !['float', 'spike', 'stay', 'shot', 'burnt'].includes(b.kind!)) return null;
-  return { x: b.x!, y: b.y!, z: b.z!, gen: b.gen, kind: b.kind!, age: Number(b.age) || 0, dropFrom: Number(b.dropFrom) || 0, on: typeof b.on === 'string' ? b.on : null, glide: null, fall: null };
+  const moving = !!b.glide && [b.glide.vx, b.glide.vz].every(Number.isFinite);
+  return { x: b.x!, y: b.y!, z: b.z!, gen: b.gen, kind: b.kind!, age: Number(b.age) || 0, dropFrom: Number(b.dropFrom) || 0, on: typeof b.on === 'string' ? b.on : null, glide: moving ? { vx: b.glide!.vx, vz: b.glide!.vz } : null, fall: Number.isFinite(b.fall) ? b.fall! : null };
 }
+const isRun = (v: unknown): v is Run => Array.isArray(v) && v.length > 0 && v.every(part => typeof part === 'string' && unpack(part) !== null);
 function resumeFrom(v: unknown): Resume | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { level, spot, gen, tick, kept } = v as Partial<Resume>;
+  const { level, spot, gen, tick, kept, run } = v as Partial<Resume>;
   if (!count(level) || !count(spot) || !count(gen) || !count(tick) || !Array.isArray(kept)) return null;
   const bodies = kept.map(bodyFrom);
-  return bodies.includes(null) ? null : { level, spot, gen, tick, kept: bodies as Body[] };
+  return bodies.includes(null) ? null : { level, spot, gen, tick, kept: bodies as Body[], ...(isRun(run) && { run }) };
 }
 
 export function loadProgress(store: Storage | null, targets: Record<number, number> = {}): Progress {
@@ -37,7 +40,7 @@ export function loadProgress(store: Storage | null, targets: Record<number, numb
     const { best, muted, sounds, music, layout } = saved as { layout?: unknown; best?: unknown; muted?: unknown; sounds?: unknown; music?: unknown };
     p.resume = resumeFrom((saved as { resume?: unknown }).resume);
     const before = layout !== LAYOUT;
-    if (before && p.resume && p.resume.level in EASIER) p.resume.kept = [];      // they stood on the old layout
+    if (before && p.resume && p.resume.level in EASIER) { p.resume.kept = []; delete p.resume.run; }      // they stood on the old layout
     // Before there were two switches, `muted` meant no sound of any kind.
     p.sounds = sounds !== false && muted !== true;
     p.music = music !== false && muted !== true;
