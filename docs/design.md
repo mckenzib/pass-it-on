@@ -41,7 +41,7 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano. Made harder o
 
 **Saving:** the game saves itself at every checkpoint. After a reload, the title offers to carry on from there. It keeps one place, in the level last played.
 
-**Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 15 to 30 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
+**Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 18 to 38 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
 
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 

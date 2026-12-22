@@ -30,10 +30,10 @@ function lostLater(): { run: Run; s: State } {
 }
 
 describe('a film of a run', () => {
-  test.each(LEVELS.map(l => [l.name, l] as const))('%s lasts 15 to 30 seconds and ends as the run did', (_, l) => {
+  test.each(LEVELS.map(l => [l.name, l] as const))('%s lasts 18 to 38 seconds and ends as the run did', (_, l) => {
     const one = solved(l), film = filmed(one), { p, events, frames } = watch(film);
-    expect(film.upTo.length).toBeGreaterThanOrEqual(900);
-    expect(film.upTo.length).toBeLessThanOrEqual(1800);
+    expect(film.upTo.length).toBeGreaterThanOrEqual(1080);
+    expect(film.upTo.length).toBeLessThanOrEqual(2280);
     expect(frames).toBe(film.upTo.length);
     expect(film.where).toHaveLength(film.upTo.length);
     expect(film.upTo.every((n, i) => n >= (film.upTo[i - 1] ?? 0))).toBe(true);
@@ -44,6 +44,15 @@ describe('a film of a run', () => {
     expect(p.state).toEqual(one.s);
     expect(p.gone).toEqual([]);
     expect(events.filter(e => e.type === 'won')).toHaveLength(1);
+  });
+
+  test('nobody moves at more than about four times their real speed, unless the run is very long', () => {
+    for (const l of LEVELS) {
+      const { upTo, action } = filmed(solved(l)), frames = action - 90;
+      // Waiting goes by faster still, so look at the slowest half of the film.
+      const steps = upTo.slice(1, frames).map((n, i) => n - upTo[i]).sort((a, b) => a - b);
+      expect(steps[Math.floor(steps.length / 2)]).toBeLessThanOrEqual(4);
+    }
   });
 
   test('standing about goes by ten times faster', () => {
@@ -78,7 +87,7 @@ describe('a film of a run', () => {
 
   test('sixty lost families still make a short film that is cheap to draw', () => {
     const film = filmed(lossThenSolved(first, 60));
-    expect(film.upTo.length).toBeLessThanOrEqual(1770);
+    expect(film.upTo.length).toBeLessThanOrEqual(2280);
     expect(points(film)).toBeLessThanOrEqual(3000 + film.trails.length);
     // The way that worked is still drawn in full.
     const won = (f: Film) => f.trails.filter(t => t.faded === null).map(t => t.points.length);

@@ -26,7 +26,7 @@ Then the result panel comes back.
 
 ## Rules
 
-- **Length:** 15 to 30 seconds. Longer runs play faster. Never slower than it was played.
+- **Length:** 18 to 38 seconds, at about four times real speed. Very long runs play faster. (Slowed from 15 to 30 seconds after Ben tried it.) Never slower than it was played.
 - **Waiting is trimmed:** standing still, and the flame flying back to the start, go by ten times faster than the rest.
 - **Every attempt is shown,** because they all count toward the score. When a family runs out, their bodies fade away. The trails they drew since their last checkpoint turn faint; the route that worked stays bright.
 - **It covers exactly what the score covers.** Restarting wipes it. Leaving and carrying on from a checkpoint keeps it, even after closing the page. Tries abandoned by leaving count in neither.
