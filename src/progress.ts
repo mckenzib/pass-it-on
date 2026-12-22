@@ -4,12 +4,13 @@ import type { Body, Place } from './sim/types';
 /** A level left part way, at its last checkpoint. `run` is the recording up to there, if it was recorded from the start. */
 export interface Resume extends Place { level: number; run?: Run }
 /** `best` is the fewest who stayed behind in each finished level. */
-export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null; /** How many pieces of news they have seen. */ news?: number }
+export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null; /** How many pieces of news they have seen. */ news?: number;
+  /** A level left open from before the sky world came in front of it. */ early?: number; /** They finished the game when it had twelve levels. */ beaten?: boolean }
 
 const KEY = 'pass-it-on-v2';
 const OLD_KEY = 'pass-it-on-v1';           // held how many were left of one family, three more than the level needs
-/** The old targets of the levels that were made harder on 2026-12-14. Anything saved since then says `layout: 2`. */
-const EASIER: Record<number, number> = { 9: 6, 10: 6, 11: 8, 12: 11 }, LAYOUT = 2;
+/** Scores are saved with the layout of the levels at the time. Before layout 3, fire was levels 9 to 12, with these targets in layouts 1 and 2. */
+const LAYOUT = 3, MOVED = 4, OLD_FIRE: Record<number, number>[] = [{ 9: 6, 10: 6, 11: 8, 12: 11 }, { 9: 10, 10: 10, 11: 13, 12: 17 }];
 
 /** The browser's storage, or null where it is blocked (private windows, some frames). */
 export function browserStore(): Storage | null {
@@ -41,17 +42,26 @@ export function loadProgress(store: Storage | null, targets: Record<number, numb
     if (count(news)) p.news = news;
     const { best, muted, sounds, music, layout } = saved as { layout?: unknown; best?: unknown; muted?: unknown; sounds?: unknown; music?: unknown };
     p.resume = resumeFrom((saved as { resume?: unknown }).resume);
-    const before = layout !== LAYOUT;
-    if (before && p.resume && p.resume.level in EASIER) { p.resume.kept = []; delete p.resume.run; }      // they stood on the old layout
+    const { early, beaten } = saved as { early?: unknown; beaten?: unknown };
+    const was = layout === LAYOUT ? {} : OLD_FIRE[layout === 2 ? 1 : 0];
+    if (layout === LAYOUT) { if (count(early)) p.early = early; if (beaten === true) p.beaten = true; }
+    if (p.resume && p.resume.level in was) p.resume = null;                    // its sections have moved
     // Before there were two switches, `muted` meant no sound of any kind.
     p.sounds = sounds !== false && muted !== true;
     p.music = music !== false && muted !== true;
     if (typeof best === 'object' && best !== null && !Array.isArray(best)) {
+      const found = new Set<number>();
       for (const [level, score] of Object.entries(best)) {
-        if (/^[1-9]\d?$/.test(level) && Number.isInteger(score) && (score as number) >= 0) p.best[Number(level)] = now ? score as number : (targets[Number(level)] ?? 0) + 3 - (score as number);
+        if (!/^[1-9]\d?$/.test(level) || !Number.isInteger(score) || (score as number) < 0) continue;
+        const n = Number(level), behind = now ? score as number : (was[n] ?? targets[n] ?? 0) + 3 - (score as number);
+        found.add(n);
+        // As far from the new target as it was from the old one.
+        if (n in was) p.best[n + MOVED] = behind + Math.max(0, (targets[n + MOVED] ?? was[n]) - was[n]); else p.best[n] = behind;
       }
-      // As far from the new target as they were from the old one.
-      if (before && now) for (const [level, was] of Object.entries(EASIER)) if (p.best[+level] !== undefined) p.best[+level] += Math.max(0, (targets[+level] ?? was) - was);
+      if (layout !== LAYOUT) {
+        if (found.has(8)) p.early = 9 + MOVED;
+        if (Array.from({ length: 12 }, (_, i) => i + 1).every(n => found.has(n))) p.beaten = true;
+      }
     }
   } catch { /* blocked or damaged: start fresh */ }
   return p;
@@ -70,6 +80,6 @@ export const saveResume = (p: Progress, resume: Resume | null, store: Storage | 
 export const saveNews = (p: Progress, news: number, store: Storage | null): Progress => save({ ...p, news }, store);
 export const saveSounds = (p: Progress, sounds: boolean, store: Storage | null): Progress => save({ ...p, sounds }, store);
 export const saveMusic = (p: Progress, music: boolean, store: Storage | null): Progress => save({ ...p, music }, store);
-export const isOpen = (p: Progress, level: number): boolean => level === 1 || p.best[level - 1] !== undefined;
+export const isOpen = (p: Progress, level: number): boolean => level === 1 || level === p.early || p.best[level - 1] !== undefined || p.best[level] !== undefined;
 /** Every beacon is lit. */
-export const allDone = (p: Progress, levels: number[]): boolean => levels.every(l => p.best[l] !== undefined);
+export const allDone = (p: Progress, levels: number[]): boolean => p.beaten === true || levels.every(l => p.best[l] !== undefined);

@@ -5,7 +5,7 @@ const wall = fireWall(0, -15.5);
 
 /** Cannons, a wall of fire and a float; crumbling stones and a very tall climb; a flooding road with flames from both sides; a lift that needs two steps; a long bridge in the sky; the top. */
 export const theVolcano: Level = {
-  id: 12, name: 'The Volcano', world: 'lava', time: 'night', needs: [2, 3, 3, 2, 3, 4],
+  id: 16, name: 'The Volcano', world: 'lava', time: 'night', needs: [2, 3, 3, 2, 3, 4],
   lands: [
     rock(0, 8, -11), rock(0, -11, -20, 2.5), rock(0, -28.5, -35.5), rock(7.1, -44.3, -51.5), lowRock(6.3, -51.5, -77.5), rock(7.1, -77.5, -84.5),
     ...wall.beams, rock(16.7, -88.5, -95.5), rock(16.7, -115.3, -124.3), rock(23.8, -124.3, -156),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isOpen, loadProgress, saveMusic, saveSounds, saveResult, saveResume, type Resume } from '../src/progress';
+import { allDone, isOpen, loadProgress, saveMusic, saveSounds, saveResult, saveResume, type Resume } from '../src/progress';
 import type { Body } from '../src/sim/types';
 
 const KEY = 'pass-it-on-v2';
@@ -60,32 +60,44 @@ describe('bad or blocked storage', () => {
   });
 });
 
-describe('when the fire levels got harder', () => {
+describe('when the sky world came, and fire moved from 9 to 12 up to 13 to 16', () => {
   const body: Body = { x: 1, y: 2, z: -3, gen: 1, kind: 'stay', age: 50, dropFrom: 0.4, on: null, glide: null, fall: null };
-  const targets = { 8: 10, 9: 10, 10: 10, 11: 13, 12: 17 };
-  const old = (resume: Resume | null) => memory({ [KEY]: JSON.stringify({ best: { 8: 12, 9: 6, 10: 9, 12: 13 }, sounds: true, music: true, resume }) });
+  const targets = { 8: 10, 9: 10, 10: 11, 11: 12, 12: 13, 13: 14, 14: 15, 15: 17, 16: 20 };
+  const old = (best: Record<number, number>, layout?: number, resume: Resume | null = null) => memory({ [KEY]: JSON.stringify({ best, sounds: true, music: true, resume, layout }) });
+  const open = (p: ReturnType<typeof loadProgress>) => [8, 9, 10, 12, 13, 14, 15, 16].filter(n => isOpen(p, n));
 
-  test('old scores stay just as far from the target, once', () => {
-    const store = old(null), p = loadProgress(store, targets);
-    expect(p.best).toEqual({ 8: 12, 9: 10, 10: 13, 12: 19 });
+  test('fire scores move with their levels and stay just as far from the target, once', () => {
+    const store = old({ 8: 12, 9: 10, 10: 13, 12: 19 }, 2), p = loadProgress(store, targets);
+    expect(p.best).toEqual({ 8: 12, 13: 14, 14: 18, 16: 22 });
     saveResult(p, 8, 11, store);
-    expect(loadProgress(store, targets).best).toEqual({ 8: 11, 9: 10, 10: 13, 12: 19 });
+    expect(loadProgress(store, targets).best).toEqual({ 8: 11, 13: 14, 14: 18, 16: 22 });
   });
-
-  test('a place in an old fire level keeps its checkpoint, but not the bodies from the old layout', () => {
-    expect(loadProgress(old({ level: 9, spot: 2, gen: 4, tick: 900, kept: [body] }), targets).resume).toEqual({ level: 9, spot: 2, gen: 4, tick: 900, kept: [] });
-    expect(loadProgress(old({ level: 8, spot: 2, gen: 4, tick: 900, kept: [body] }), targets).resume!.kept).toHaveLength(1);
+  test('so do scores from before fire was first made harder, and from the very first version', () => {
+    expect(loadProgress(old({ 8: 12, 9: 6, 10: 9, 12: 13 }), targets).best).toEqual({ 8: 12, 13: 14, 14: 18, 16: 22 });
+    expect(loadProgress(memory({ 'pass-it-on-v1': '{"best":{"8":3,"9":3,"10":0}}' }), targets).best).toEqual({ 8: 10, 13: 14, 14: 18 });
   });
-
-  test('a recording made on the old layout is dropped too', () => {
-    expect(loadProgress(old({ level: 9, spot: 2, gen: 4, tick: 900, kept: [body], run: ['E900'] }), targets).resume!.run).toBeUndefined();
-    expect(loadProgress(old({ level: 8, spot: 2, gen: 4, tick: 900, kept: [body], run: ['E900'] }), targets).resume!.run).toEqual(['E900']);
+  test('whatever was open stays open, and the sky opens for anyone who finished the ice', () => {
+    const store = old({ 7: 8, 8: 12 }, 2), p = loadProgress(store, targets);
+    expect(open(p)).toEqual([8, 9, 13]);
+    saveResult(p, 9, 10, store);
+    expect(open(loadProgress(store, targets))).toEqual([8, 9, 10, 13]);
+    expect(open(loadProgress(old({ 7: 8, 8: 12, 9: 10, 10: 11 }, 2), targets))).toEqual([8, 9, 13, 14, 15]);
+    expect(open(loadProgress(old({ 7: 8 }, 2), targets))).toEqual([8]);
   });
-
-  test('a place in a new fire level keeps its bodies', () => {
-    const store = memory();
-    saveResume(loadProgress(store, targets), { level: 9, spot: 2, gen: 4, tick: 900, kept: [body] }, store);
-    expect(loadProgress(store, targets).resume!.kept).toEqual([body]);
+  test('someone new has to finish the sky first', () => { expect(open(loadProgress(old({ 7: 8, 8: 12 }, 3), targets))).toEqual([8, 9]); });
+  test('anyone who had beaten the game still has the ending', () => {
+    const ids = Array.from({ length: 16 }, (_, i) => i + 1), twelve = Object.fromEntries(ids.slice(0, 12).map(n => [n, 30]));
+    const store = old(twelve, 2), p = loadProgress(store, targets);
+    expect(allDone(p, ids)).toBe(true);
+    saveResult(p, 9, 10, store);
+    expect(allDone(loadProgress(store, targets), ids)).toBe(true);
+    expect(allDone(loadProgress(old({ ...twelve, 4: undefined as never }, 2), targets), ids)).toBe(false);
+  });
+  test('a place in an old fire level is dropped, as its sections have moved, and others are kept', () => {
+    const at = { spot: 2, gen: 4, tick: 900, kept: [body], run: ['E900'] };
+    expect(loadProgress(old({}, 2, { level: 9, ...at }), targets).resume).toBeNull();
+    expect(loadProgress(old({}, 2, { level: 8, ...at }), targets).resume).toEqual({ level: 8, ...at });
+    expect(loadProgress(old({}, 3, { level: 9, ...at }), targets).resume).toEqual({ level: 9, ...at });
   });
 });
 

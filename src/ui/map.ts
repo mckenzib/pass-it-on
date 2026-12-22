@@ -7,7 +7,7 @@ import { onTouch } from './pads';
 import { targetFor } from '../sim/game';
 import type { Level, World } from '../sim/types';
 
-const WORLDS: Record<World, string> = { water: 'Water world', ice: 'Ice world', lava: 'Lava world' };
+const WORLDS: Record<World, string> = { water: 'Water world', ice: 'Ice world', sky: 'Sky world', lava: 'Lava world' };
 
 /** The chain of islands: which one is chosen, and the labels over the picture. */
 export class LevelMap {

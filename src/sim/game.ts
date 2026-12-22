@@ -1,8 +1,10 @@
 import { moveBalls } from './cannons';
 import { burns } from './fire';
 import { holds, moveBodies, moveFloes, moveWinds, windAt } from './ice';
-import { ferryBox, ferryUnder, moveFerries } from './movers';
+import { carriers, ferryUnder, levelled, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
+import { moveDrafts, strikes } from './sky';
+import { length } from './sums';
 import type { Body, BodyKind, GameEvent, Input, Level, Place, State, Vec3 } from './types';
 
 const SPEED = 6.5;
@@ -40,6 +42,7 @@ export function createGame(level: Level): State {
     gateOpen: Object.fromEntries(level.gates.map(g => [g.button, 0])),
     balls: [], riding: null,
     floes: (level.floes ?? []).map(() => 0), standingOn: null, onIce: false,
+    tilt: Object.fromEntries((level.scales ?? []).map(w => [w.id, 0])),
     status: 'play',
     coyote: 0, jumpBuf: 0, jumpHeld: false, stepHeld: false, onBody: false,
     pressed: Object.fromEntries(level.buttons.map(b => [b.id, false])),
@@ -81,11 +84,11 @@ function fixedOf(s: State): Solid[] {
 
 /** Everything solid right now. Also used to find where a landing shadow goes. */
 export function solidsOf(s: State): Solid[] {
-  const out = fixedOf(s), ferries = s.level.ferries ?? [];
-  for (const f of ferries) out.push({ ...ferryBox(s, f), ride: f.id });
+  const out = fixedOf(s), rides = carriers(s);
+  for (const f of rides) out.push({ ...f.box, ride: f.id });
   (s.level.floes ?? []).forEach((f, i) => { if (holds(s, i)) out.push({ ...f, floe: i }); });
   for (const b of s.bodies) {
-    const ride = ferries.find(f => f.id === b.on)?.id;
+    const ride = rides.find(f => f.id === b.on)?.id;
     out.push({ x0: b.x - BODY_HALF, x1: b.x + BODY_HALF, y0: b.y, y1: b.y + BODY_HEIGHT, z0: b.z - BODY_HALF, z1: b.z + BODY_HALF, body: true, ride });
   }
   return out;
@@ -102,7 +105,7 @@ function buttonUnder(s: State): ({ id: string } & Vec3) | undefined {
 /** Too close to where the next person appears. */
 function nearSpot(s: State, p: Vec3): boolean {
   const at = s.level.spots[s.spot];
-  return Math.hypot(p.x - at.x, p.z - at.z) < KEEP_CLEAR && p.y < at.y + 3;
+  return length(p.x - at.x, p.z - at.z) < KEEP_CLEAR && p.y < at.y + 3;
 }
 
 /** Where X would leave a body: always low enough for the next one to reach. */
@@ -117,7 +120,7 @@ export function stepHeight(s: State): number {
 function leave(s: State, kind: BodyKind, y: number, on: string | null, events: GameEvent[]): void {
   const p = s.player!;
   const body: Body = { x: p.x, y, z: p.z, gen: s.gen, kind, age: 0, dropFrom: p.y - y, on, glide: null, fall: null };
-  if (kind === 'stay' && on === null && p.grounded && s.onIce && Math.hypot(p.vx, p.vz) > GLIDE_FROM) body.glide = { vx: p.vx, vz: p.vz };
+  if (kind === 'stay' && on === null && p.grounded && s.onIce && length(p.vx, p.vz) > GLIDE_FROM) body.glide = { vx: p.vx, vz: p.vz };
   s.bodies.push(body);
   s.usedHere++;
   events.push({ type: kind === 'stay' ? 'stay' : 'lost', x: p.x, y, z: p.z });
@@ -168,7 +171,8 @@ export function step(s: State, input: Input): GameEvent[] {
   if (s.level.winds?.length) moveWinds(s, events);
   if (s.level.floes?.length) moveFloes(s, events);
   if (s.bodies.some(b => b.glide || b.fall !== null)) moveBodies(s, solidsOf(s).filter(o => !o.body));
-  if (s.level.ferries?.length) moveFerries(s, fixedOf(s));
+  if (s.level.ferries?.length || s.level.scales?.length) moveFerries(s, fixedOf(s));
+  if (s.level.drafts?.length) moveDrafts(s, fixedOf(s));
   if (s.level.cannons?.length && moveBalls(s, solidsOf(s), s.player !== null && nearSpot(s, s.player), events)) {
     leave(s, 'shot', stepHeight(s), ferryUnder(s, s.player!), events);
     return events;
@@ -182,6 +186,11 @@ export function step(s: State, input: Input): GameEvent[] {
     return events;
   }
 
+  if (s.level.storms?.length && strikes(s, s.player !== null && nearSpot(s, s.player), events)) {
+    leave(s, 'burnt', stepHeight(s), ferryUnder(s, s.player!), events);
+    return events;
+  }
+
   if (s.flight) {
     if (++s.flight.t > FLIGHT_TICKS) { s.flight = null; born(s, events); }
     return events;
@@ -190,7 +199,7 @@ export function step(s: State, input: Input): GameEvent[] {
   const level = s.level;
 
   // Steer
-  const n = Math.hypot(input.x, input.z) || 1;
+  const n = length(input.x, input.z) || 1;
   const grip = !p.grounded ? AIR_GRIP : s.onIce ? ICE_GRIP : GRIP;
   const wind = s.level.winds?.length ? windAt(s, p, solidsOf(s)) : 0;
   p.vx = mix(p.vx, (input.x / n) * SPEED + wind, wind ? Math.max(grip, AIR_GRIP) : grip);
@@ -222,7 +231,7 @@ export function step(s: State, input: Input): GameEvent[] {
     for (let i = s.spot + 1; i < level.spots.length; i++) {
       const at = level.spots[i];
       if (p.z < at.z + 1.5 && p.y > at.y - 0.3) {
-        s.spot = i; s.usedHere = 0; s.family = s.gen + familySize(level, i); s.kept = s.bodies.map(copyOf);
+        s.spot = i; s.usedHere = 0; s.family = s.gen + familySize(level, i); s.kept = s.bodies.map(b => copyOf(levelled(s, b)));
         events.push({ type: 'checkpoint', ...at });
       }
     }
@@ -252,7 +261,7 @@ export function step(s: State, input: Input): GameEvent[] {
   }
 
   const bc = level.beacon;
-  if (Math.hypot(p.x - bc.x, p.z - bc.z) < BEACON_REACH && p.y > bc.y - 0.2) {
+  if (length(p.x - bc.x, p.z - bc.z) < BEACON_REACH && p.y > bc.y - 0.2) {
     s.status = 'won';
     events.push({ type: 'won', x: p.x, y: p.y, z: p.z });
   }

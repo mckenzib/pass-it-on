@@ -1,15 +1,17 @@
 import { describe, expect, test } from 'vitest';
 import { endingTotal, FAMILY_COUNT, FINALE, HERO, litAt, PARTY_AT, showing, total, whereIs } from '../src/ending';
 import { islandAt } from '../src/ending';
+import { LEVELS } from '../src/levels';
 import { allDone } from '../src/progress';
 
+test('there is an island for every level', () => { expect(FAMILY_COUNT).toBe(LEVELS.length * 3); });
 const all = Array.from({ length: FAMILY_COUNT }, (_, i) => i);
 
 describe('the ending', () => {
   test('beacons light one by one, from the Volcano back to First Steps', () => {
-    const order = Array.from({ length: 12 }, (_, i) => litAt(11 - i));
+    const order = Array.from({ length: 16 }, (_, i) => litAt(15 - i));
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(new Set(order).size).toBe(12);
+    expect(new Set(order).size).toBe(16);
     expect(order[0]).toBeGreaterThan(60);
   });
 

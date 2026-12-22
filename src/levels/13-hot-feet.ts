@@ -5,7 +5,7 @@ const first = fireWall(0, -30), second = fireWall(0, -36.5);
 
 /** Float over a wide stretch of lava; two walls of fire; a wave of flames, then a tall ledge; a long road that floods; a climb behind a row of flames. */
 export const hotFeet: Level = {
-  id: 9, name: 'Hot Feet', world: 'lava', time: 'afternoon', needs: [2, 2, 2, 2, 2],
+  id: 13, name: 'Hot Feet', world: 'lava', time: 'afternoon', needs: [2, 2, 2, 2, 2],
   lands: [
     rock(0, 8, -4), rock(0, -18.5, -25), rock(0, -25, -41, 2.5), rock(0, -41, -48), rock(0, -48, -64, 4),
     ...first.beams, ...second.beams, rock(5.2, -64, -69.5), lowRock(4.4, -69.5, -103.5), rock(5.2, -103.5, -115), rock(10.4, -115, -133),

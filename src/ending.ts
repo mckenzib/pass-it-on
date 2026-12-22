@@ -5,7 +5,7 @@ import type { Vec3 } from './sim/types';
 export const islandAt = (i: number): Vec3 => ({ x: i % 2 ? 4.2 : -4.2, y: 1, z: -i * 8 });
 export const PARTY_AT: Vec3 = { x: 0, y: 1, z: 14 };
 
-const ISLES = 12, PER_ISLE = 3;
+const ISLES = 16, PER_ISLE = 3;
 /** Sleepers are numbered island by island. The one who carried the flame comes after them. */
 export const FAMILY_COUNT = ISLES * PER_ISLE, HERO = FAMILY_COUNT;
 
@@ -21,8 +21,8 @@ const SECOND = 170;
 export const total = FINALE + 480;
 
 const spiral = (n: number, r: number) => ({ x: Math.cos(n * 2.4) * r, z: Math.sin(n * 2.4) * r });
-/** Places to stand at the party: three rings round the fire, with the flame carrier in front of it. */
-const RINGS = [[8, 2.9], [12, 4.3], [16, 5.7]];
+/** Places to stand at the party: four rings round the fire, with the flame carrier in front of it. */
+const RINGS = [[8, 2.9], [12, 4.1], [14, 5.3], [14, 6.5]];
 function seat(id: number): { x: number; z: number } {
   if (id === HERO) return { x: 0, z: 1.5 };
   let n = (id * 7) % FAMILY_COUNT;

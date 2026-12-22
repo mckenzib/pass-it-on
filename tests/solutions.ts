@@ -235,7 +235,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     climb(p, 0, -114, 2, 17.5);
     p.go(-3, -117).lull(2).go(-2, -126).dash(0, -129).go(0, -133);
   },
-  9: p => {
+  13: p => {
     cross(p, 0, -4, -18.5, 2);
     p.go(0, -28);
     plug(p, 0, -30);
@@ -259,7 +259,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     }
     p.go(0, -126);
   },
-  10: p => {
+  14: p => {
     const out = () => { p.wait(200); hop(p, [-1.5, -6.8], [1.5, -10.9], [-1.5, -15]); };
     for (let k = 0; k <= 2; k++) {
       let last = -16.2;
@@ -291,7 +291,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     for (const o of steps) p.go(o.x, o.z, { jumpAt: q => q.y < o.y + 0.9 });
     p.go(0, -110.3, { jumpAt: q => q.y < 10.3 }).go(e.x + 1.3, -113).flameOut(vents).go(e.x + 1.3, -121.5).go(0, -127);
   },
-  11: p => {
+  15: p => {
     wade(p, 0, 0, -34, 2);
     p.go(0, -43);
     plug(p, 0, -45);
@@ -324,7 +324,7 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     cross(p, 0, -143, -158, 2, 4.8);
     p.go(0, -169);
   },
-  12: p => {
+  16: p => {
     const lanes = () => p.dash(0, -2).dash(0, -7);
     lanes();
     p.go(0, -18);

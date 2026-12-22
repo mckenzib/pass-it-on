@@ -3,7 +3,7 @@ import { flameGate, floe, rock, ventRow } from './colors';
 
 /** Crumbling stones and two floats; flames from both sides; crumbling stones to a tall ledge; a raft with flames on either side; a climb to a last gate of fire. */
 export const crumble: Level = {
-  id: 10, name: 'Crumble', world: 'lava', time: 'afternoon', needs: [2, 2, 2, 1, 3],
+  id: 14, name: 'Crumble', world: 'lava', time: 'afternoon', needs: [2, 2, 2, 1, 3],
   lands: [
     rock(0, 8, -4), rock(0, -30.6, -37), rock(0, -37, -57, 4), rock(0, -57, -62.3), rock(5.2, -70.8, -78),
     rock(5.2, -102, -109), rock(10.4, -109, -133),

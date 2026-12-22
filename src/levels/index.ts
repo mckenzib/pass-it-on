@@ -7,10 +7,10 @@ import { slipAndSlide } from './05-slip-and-slide';
 import { thinIce } from './06-thin-ice';
 import { windbreak } from './07-windbreak';
 import { theFrozenPeak } from './08-the-frozen-peak';
-import { hotFeet } from './09-hot-feet';
-import { crumble } from './10-crumble';
-import { highTide } from './11-high-tide';
-import { theVolcano } from './12-the-volcano';
+import { hotFeet } from './13-hot-feet';
+import { crumble } from './14-crumble';
+import { highTide } from './15-high-tide';
+import { theVolcano } from './16-the-volcano';
 
 export const LEVELS: Level[] = [
   firstSteps, pinsAndNeedles, holdTheDoor, theBigWall,

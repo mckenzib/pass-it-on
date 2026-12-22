@@ -5,7 +5,7 @@ const wall = fireWall(0.8, -45);
 
 /** A long flooding road; a wall of fire and two floats; a tall climb out of a flooding yard; a longer flooding road with a flame gate; two steps in mid-air. */
 export const highTide: Level = {
-  id: 11, name: 'High Tide', world: 'lava', time: 'sunset', needs: [2, 3, 3, 3, 2],
+  id: 15, name: 'High Tide', world: 'lava', time: 'sunset', needs: [2, 3, 3, 3, 2],
   lands: [
     rock(0.8, 8, 0), lowRock(0, 0, -34), rock(0.8, -34, -41), rock(0.8, -41, -50, 2.5), rock(0, -64.5, -71),
     ...wall.beams, lowRock(-0.6, -71, -81, 5.5), rock(6.5, -81, -88), lowRock(5.7, -88, -136), rock(6.5, -136, -143), rock(6.5, -158, -176),

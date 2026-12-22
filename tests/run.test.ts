@@ -52,7 +52,7 @@ test('a family that runs out before a checkpoint is played back too', () => {
   expect(playRun(l, run)).toMatchObject({ status: 'won', gen: familySize(l, 0) + targetFor(l), tick: s.tick });
 });
 
-test.each([3, 5, 6, 8, 12])('level %i, left at each checkpoint and reloaded, plays back as one run', id => {
+test.each([3, 5, 6, 8, 16])('level %i, left at each checkpoint and reloaded, plays back as one run', id => {
   const l = LEVELS.find(o => o.id === id)!, { run } = solved(l), inputs = unpack(run[0])!;
   for (let spot = 1; spot < l.spots.length; spot++) {
     let r = new Recorder(), s = carryOn({ level: l, spot: 0, gen: 0, tick: 0, kept: [] });

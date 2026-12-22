@@ -1,5 +1,6 @@
 // The cold world's rules: bodies that glide and fall, ice that breaks, and wind.
 import { BODY_HALF, BODY_HEIGHT, PLAYER_HALF, PLAYER_HEIGHT, type Solid } from './physics';
+import { length } from './sums';
 import type { Body, Box, GameEvent, State, Vec3, Wind } from './types';
 
 /** Thin ice holds this long once touched... */
@@ -18,6 +19,9 @@ const over = (p: Vec3, b: Box, by = 0) => p.x > b.x0 - by && p.x < b.x1 + by && 
 export function inside(b: Vec3, s: Box): boolean {
   return b.x - BODY_HALF < s.x1 - EDGE && b.x + BODY_HALF > s.x0 + EDGE && b.z - BODY_HALF < s.z1 - EDGE && b.z + BODY_HALF > s.z0 + EDGE && b.y < s.y1 - EDGE && b.y + BODY_HEIGHT > s.y0 + EDGE;
 }
+
+/** Two bodies side by side closer than their own width, whatever their heights. */
+export const hitsBody = (a: Vec3, b: Vec3): boolean => Math.abs(a.x - b.x) < 0.94 && Math.abs(a.z - b.z) < 0.94;
 
 /** Cracks whatever is stood on, breaks it when its time is up, and lets it grow back once clear. */
 export function moveFloes(s: State, events: GameEvent[]): void {
@@ -46,7 +50,7 @@ export function moveBodies(s: State, solids: Solid[]): void {
       const from = { x: b.x, z: b.z };
       b.x += b.glide.vx / 60;
       b.z += b.glide.vz / 60;
-      if (solids.some(o => inside(b, o)) || s.bodies.some(o => o !== b && Math.abs(o.x - b.x) < 0.94 && Math.abs(o.z - b.z) < 0.94 && Math.abs(o.y - b.y) < 0.9)) {
+      if (solids.some(o => inside(b, o)) || s.bodies.some(o => o !== b && hitsBody(o, b) && Math.abs(o.y - b.y) < 0.9)) {
         Object.assign(b, from);
         b.glide = null;
       }
@@ -58,8 +62,8 @@ export function moveBodies(s: State, solids: Solid[]): void {
         const keeps = ground.ice ? GLIDE_KEEPS : DRAG_KEEPS;
         b.glide.vx *= keeps;
         b.glide.vz *= keeps;
-        const button = s.level.buttons.find(k => Math.hypot(k.x - b.x, k.z - b.z) < 0.55 && Math.abs(k.y - b.y) < 0.3);
-        if (button) { b.on = button.id; b.glide = null; } else if (Math.hypot(b.glide.vx, b.glide.vz) < 0.3) b.glide = null;
+        const button = s.level.buttons.find(k => length(k.x - b.x, k.z - b.z) < 0.55 && Math.abs(k.y - b.y) < 0.3);
+        if (button) { b.on = button.id; b.glide = null; } else if (length(b.glide.vx, b.glide.vz) < 0.3) b.glide = null;
       }
     }
     if (b.fall !== null) drop(b, solids);
