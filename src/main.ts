@@ -27,7 +27,7 @@ let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, tar
 // A place from an older layout of a level may no longer exist.
 if (progress.resume && !(LEVELS.find(l => l.id === progress.resume!.level)?.spots[progress.resume.spot])) progress = { ...progress, resume: null };
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
-let recorder = new Recorder(), film: Film | null = null, projector: Projector | null = null, quiet = 0;
+let recorder = new Recorder(), film: Film | null = null, projector: Projector | null = null, quiet = 0, settled = 0;
 let note = { text: '', ticks: 0 }, waiting = 0;
 let script: Input[] = [];          // only filled by the checks at the bottom
 
@@ -94,13 +94,15 @@ function watch(): void {
 }
 function tickReplay(): void {
   const p = projector!;
-  if (p.done) { endReplay(); return; }
+  // Someone may be reaching for skip just as it ends by itself.
+  if (p.done) { endReplay(); settled = clock + 0.6; return; }
   const events = p.next(), won = events.find(e => e.type === 'won'), heard = won ?? (quiet-- <= 0 ? events.find(e => REPLAY_SOUNDS.has(e.type)) : undefined);
   if (heard) { play(heard, p.state.level.world); quiet = 5; }
   tickView(p.state, events);
 }
 function endReplay(): void {
   projector = null;
+  settled = 0;
   resetView();
   enter('result');
   showAgain();
@@ -115,7 +117,7 @@ function confirm(): void {
   if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
-  else if (mode === 'result') { if (current + 1 < LEVELS.length) start(current + 1); else if (finished()) openEnding(); else openMap(current); }
+  else if (mode === 'result') { if (clock < settled) return; if (current + 1 < LEVELS.length) start(current + 1); else if (finished()) openEnding(); else openMap(current); }
   else if (mode === 'replay') endReplay();
   else if (mode === 'ending') skipEnding();
 }
@@ -226,7 +228,8 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     wakeAudio();
     if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else back();
   });
-  document.getElementById('view')!.addEventListener('pointerup', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
+  // On the click, not the finger lifting: the click would go on to press whatever comes up next.
+  document.getElementById('view')!.addEventListener('click', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
   document.getElementById('menu')!.addEventListener('click', pause);
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) pause(); });

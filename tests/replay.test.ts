@@ -80,6 +80,9 @@ describe('a film of a run', () => {
     const film = filmed(lossThenSolved(first, 60));
     expect(film.upTo.length).toBeLessThanOrEqual(1770);
     expect(points(film)).toBeLessThanOrEqual(3000 + film.trails.length);
+    // The way that worked is still drawn in full.
+    const won = (f: Film) => f.trails.filter(t => t.faded === null).map(t => t.points.length);
+    expect(won(film)).toEqual(won(filmed(solved(first))));
   });
 
   test('no film unless the run plays back to the very same finish', () => {

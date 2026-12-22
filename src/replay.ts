@@ -66,11 +66,16 @@ export function filmOf(level: Level, run: Run | null, gen: number, tick: number)
     return { x: mean('x'), y: mean('y'), z: mean('z') };
   });
 
-  const nth = Math.ceil(trails.reduce((n, t) => n + t.points.length, 0) / MOST_POINTS);
-  if (nth > 1) trails = trails.map(t => {
-    const keep = (_: unknown, i: number) => i % nth === 0 || i === t.points.length - 1;
-    return { ...t, points: t.points.filter(keep), ticks: t.ticks.filter(keep) };
-  });
+  // Too many points to draw? Thin out the ways that came to nothing first.
+  for (const some of [(t: Trail) => t.faded !== null, () => true]) {
+    const count = (list: Trail[]) => list.reduce((n, t) => n + t.points.length, 0), over = count(trails) - MOST_POINTS;
+    if (over <= 0) break;
+    const mine = count(trails.filter(some)), nth = Math.ceil(mine / Math.max(1, mine - over));
+    trails = trails.map(t => {
+      const keep = (_: unknown, i: number) => i % nth === 0 || i === t.points.length - 1;
+      return some(t) ? { ...t, points: t.points.filter(keep), ticks: t.ticks.filter(keep) } : t;
+    });
+  }
   return { level, run, trails, upTo, where, action };
 }
 
