@@ -24,7 +24,7 @@ export const HOT_NIGHT: Look = { ...HOT, top: hex('#1d1a4c'), low: hex('#c4536a'
 export const lookOf = (l: Level): Look => (l.world === 'lava' ? (l.time === 'night' ? HOT_NIGHT : l.time === 'sunset' ? HOT_EVENING : HOT) : l.world !== 'ice' ? MORNING : l.time === 'morning' ? COLD : COLD_EVENING);
 export const SEAS: Record<World, [V3, V3]> = { water: [hex('#0f7fb5'), hex('#1fb5c9')], ice: [hex('#174f86'), hex('#3d8fb8')], lava: [hex('#6e1c1c'), hex('#ff5a14')] };
 /** The sea all round, whatever it is made of. */
-const sea = (w: World, z: number): void => put(FLOOR, chain(move(0, SEA, z - 60), scale(220, 1, 190)), SEAS[w][0], { top: SEAS[w][1], sea: true, emit: w === 'lava' ? 1 : 0, noShadow: true });
+const sea = (w: World, z: number, more = 1): void => put(FLOOR, chain(move(0, SEA, z - 60), scale(220 * more, 1, 190 * more)), SEAS[w][0], { top: SEAS[w][1], sea: true, emit: w === 'lava' ? 1 : 0, noShadow: true });
 const SNOW = hex('#f6faff'), FROST = hex('#9db9ea'), ICE = hex('#7fd2f5'), PINE = hex('#2c8a7c');
 const ROCK = hex('#4a3a52'), ASH = hex('#6f6280'), SMOKE = hex('#6d5a72'), CORE = hex('#ffe08a'), COAL = hex('#2b2230');
 const SAND = hex('#f7e3b8'), MINT = hex('#6fdba0'), BLUE = hex('#69c3f0'), CORAL = hex('#ff5f7a');
@@ -255,8 +255,9 @@ function volcano(x: number, y: number, z: number, r: number, clock: number): voi
   for (let k = 0; k < 5; k++) { const u = (k / 5 + clock * (calm ? 0.01 : 0.05)) % 1; puff(x + u * 1.6, y + r * 1.5 + u * 5, z, 0.4 + u * 0.9, SMOKE, 0.5 * (1 - u)); }
 }
 export const PUFFS = [[0, 0, 1.1], [-1, -0.2, 0.8], [1, -0.25, 0.75], [0.45, 0.35, 0.8], [-0.5, 0.25, 0.7]];
-/** Everything but the people. Only what is near q is drawn in full, unless the `whole` level is in view. */
-export function scenery(s: State, clock: number, q: Vec3, whole = false): void {
+/** Everything but the people. Only what is near q is drawn in full, unless the whole level is in view: `wide` goes from 0 to 1 as the camera draws back. */
+export function scenery(s: State, clock: number, q: Vec3, wide = 0): void {
+  const whole = wide > 0;
   const { level } = s, stage = stageFor(level), world = level.world ?? 'water', ground = GROUND[world];
   seeThrough([...stage.blocks, ...stage.gates.map(g => g.block)], q, whole);
   for (const b of stage.blocks) for (const p of b.parts) put(p.m, p.at, p.side, { top: p.top, alpha: b.fade, gloss: p.gloss });
@@ -264,11 +265,13 @@ export function scenery(s: State, clock: number, q: Vec3, whole = false): void {
     const [x, y, z] = middle(g.block.box), sink = (s.gateOpen[g.button] ?? 0) * (g.block.box.y1 - g.block.box.y0 + 0.2);
     put(g.block.parts[0].m, move(x, y - sink, z), g.colour, { alpha: g.block.fade });
   }
-  sea(world, q.z);
+  sea(world, q.z, whole ? 3 : 1);
   (level.tides ?? []).forEach((t, i) => { const { m, x, z, tall } = stage.tides[i]; put(m, move(x, tideLevel(s, t) - tall / 2, z), SEAS.lava[0], { top: SEAS.lava[1], sea: true, emit: 1, noShadow: true }); });
   for (const c of stage.clouds) {
+    const alpha = c.x > -14 ? 1 - wide : 1;               // out of the way of the view from the side
+    if (alpha <= 0) continue;
     const x = c.x + (calm ? 0 : Math.sin(clock * 0.1 + c.z) * 2);
-    for (const [dx, dy, r] of PUFFS) put(BALL, chain(move(x + dx * c.s, c.y + dy * c.s, c.z), scale(r * c.s * 1.5, r * c.s * 1.15, r * c.s * 1.2)), cloud(world), { gloss: 0, emit: 0.22, noShadow: true });
+    for (const [dx, dy, r] of PUFFS) put(BALL, chain(move(x + dx * c.s, c.y + dy * c.s, c.z), scale(r * c.s * 1.5, r * c.s * 1.15, r * c.s * 1.2)), cloud(world), { alpha, gloss: 0, emit: 0.22, noShadow: true });
   }
   for (const i of stage.isles) {
     put(ISLE, chain(move(i.x, SEA - 0.4, i.z), scale(i.r, i.h, i.r)), ground.side, { top: ground.cap });

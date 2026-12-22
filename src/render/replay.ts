@@ -7,15 +7,17 @@ import { aim, bodies, body, colourOf, drawBits, lookOf, party, player, scenery, 
 import { wideShot } from './frame';
 
 const PULL_BACK = 90, FADE = 40;   // frames
-const BRIGHT = 0.85, FAINT = 0.16;
+const BRIGHT = 0.85, FAINT = 0.28;
+/** Side by side, so people who took the same way can still be told apart. */
+const lane = (gen: number): number => ((gen * 2) % 5 - 2) * 0.17;
 const v3 = (p: Vec3): V3 => [p.x, p.y, p.z];
 
-function drawTrail(t: Trail, played: number, faint: number, size: number): void {
-  const col = colourOf(t.gen), alpha = mix(BRIGHT, FAINT, faint);
+function drawTrail(t: Trail, played: number, faint: number, size: number, apart: number): void {
+  const col = colourOf(t.gen), alpha = mix(BRIGHT, FAINT, faint), aside = lane(t.gen) * apart;
   for (let i = 0; i < t.points.length && t.ticks[i] <= played; i++) {
     const { x, y, z } = t.points[i];
-    puff(x, y + 0.5, z, size, col, alpha);
-    if (faint < 1) glow(x, y + 0.5, z, size * 3, col, 0.12 * (1 - faint));
+    puff(x + aside, y + 0.5 + aside * 0.4, z, size, col, alpha);
+    if (faint < 1) glow(x + aside, y + 0.5 + aside * 0.4, z, size * 3, col, 0.12 * (1 - faint));
   }
 }
 
@@ -28,7 +30,7 @@ export function drawReplay(p: Projector, clock: number): void {
   aim(eye.map((v, i) => mix(v, v3(shot.eye)[i], ease)) as V3, at.map((v, i) => mix(v, v3(shot.at)[i], ease)) as V3, whole ? 1 : 0.2);
 
   const centre = whole ? { x: mix(q.x, shot.at.x, ease), y: q.y, z: mix(q.z, shot.at.z, ease) } : q;
-  scenery(s, clock, centre, whole);
+  scenery(s, clock, centre, ease);
   bodies(s, clock);
   for (const g of p.gone) if (frame - g.at < FADE) body(s, clock, g.body, 1 - (frame - g.at) / FADE);
   if (s.status === 'won') party(s, clock);
@@ -38,9 +40,9 @@ export function drawReplay(p: Projector, clock: number): void {
   for (const t of film.trails) {
     if (t.ticks[0] > played) continue;
     const since = t.faded === null || t.faded > played ? 0 : frame - film.upTo.findIndex(n => n >= t.faded!);
-    drawTrail(t, played, clamp(since / FADE), size);
+    drawTrail(t, played, clamp(since / FADE), size, 1 + ease * 1.8);
   }
   drawBits();
   const look = lookOf(s.level);
-  render({ ...look, haze: look.haze * mix(1, 0.25, ease) }, [centre.x, centre.y, centre.z - 9 * (1 - ease)], clock);
+  render({ ...look, haze: look.haze * mix(1, 0.4, ease) }, [centre.x, centre.y, centre.z - 9 * (1 - ease)], clock);
 }

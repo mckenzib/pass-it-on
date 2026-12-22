@@ -18,7 +18,7 @@ export interface Film {
 const FINISH = 90, WIDE = 240;     // the last leap at its real speed; then the wide shot
 const SPEED_UP = 6, SHORTEST = 600, LONGEST = 1440;
 const IDLE = 0.1;                  // waiting goes by ten times faster
-const GAP = 0.4, MOST_POINTS = 6000;
+const GAP = 0.4, MOST_POINTS = 3000;
 const GLIDE = 20;                  // frames either side that the camera's path is smoothed over
 
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

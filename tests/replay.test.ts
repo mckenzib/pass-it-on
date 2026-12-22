@@ -79,7 +79,7 @@ describe('a film of a run', () => {
   test('sixty lost families still make a short film that is cheap to draw', () => {
     const film = filmed(lossThenSolved(first, 60));
     expect(film.upTo.length).toBeLessThanOrEqual(1770);
-    expect(points(film)).toBeLessThanOrEqual(6000 + film.trails.length);
+    expect(points(film)).toBeLessThanOrEqual(3000 + film.trails.length);
   });
 
   test('no film unless the run plays back to the very same finish', () => {

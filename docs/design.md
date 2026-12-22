@@ -41,6 +41,8 @@ Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano. Made harder o
 
 **Saving:** the game saves itself at every checkpoint. After a reload, the title offers to carry on from there. It keeps one place, in the level last played.
 
+**Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 15 to 30 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
+
 **Level map:** a chain of small islands. Finishing one lights its beacon and opens the next. You can replay any level you've opened.
 
 **Ending:** the lava cools, the beacons light one by one from the Volcano back to First Steps, and everyone who stayed behind wakes and leaps to a party. The last words give the player's own total: "94 stayed behind. Nobody was left behind." It can be skipped, and watched again from the last island on the map. Afterwards the family lives on the islands.
@@ -83,6 +85,14 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 3. **The ice world, then the lava world**, each planned with Ben first.
 4. **Touch controls**, music, times of day and the ending.
 5. **Final play-through** on a computer and a phone, with difficulty adjusted.
+
+## What comes next
+
+Agreed with Ben on 2026-12-22, in this order. Each is designed, built and played before the next.
+
+1. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties.
+2. **A sky world and harder fire, together:** the order becomes water, ice, sky, fire, each harder than the last.
+3. **A daily island,** opened by beating the game.
 
 ## Not included
 

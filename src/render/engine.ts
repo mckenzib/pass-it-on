@@ -239,6 +239,7 @@ export function onPage(x: number, y: number, z: number): { x: number; y: number 
   return w > 0.1 ? { x: (at(0) / w + 1) / 2 * innerWidth, y: (1 - at(1) / w) / 2 * innerHeight } : null;
 }
 
+const CORNERS = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]];
 /** Draws and empties the queue. Shadows are sharpest around `focus`. */
 export function render(look: Look, focus: V3, time: number): void {
   const items = queue, lights = dots;
@@ -293,13 +294,17 @@ export function render(look: Look, focus: V3, time: number): void {
   gl.disable(gl.CULL_FACE);
 
   if (lights.length) {
-    const a: number[] = [];
-    for (const [x, y, z, s, k, al] of lights) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]]) a.push(x, y, z, i, j, s, ...k.map(q => q ** 0.4545), al);
+    const a = new Float32Array(lights.length * 60);
+    let n = 0;
+    for (const [x, y, z, size, col, alpha] of lights) {
+      const r = col[0] ** 0.4545, g = col[1] ** 0.4545, b = col[2] ** 0.4545;
+      for (const [i, j] of CORNERS) { a[n++] = x; a[n++] = y; a[n++] = z; a[n++] = i; a[n++] = j; a[n++] = size; a[n++] = r; a[n++] = g; a[n++] = b; a[n++] = alpha; }
+    }
     gl.useProgram(D.p);
     gl.uniformMatrix4fv(D.u.VP, false, VP); gl.uniform3fv(D.u.fx, V.x); gl.uniform3fv(D.u.fy, V.y);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.bindVertexArray(gpu.dotVao); gl.bindBuffer(gl.ARRAY_BUFFER, gpu.dotBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW);
     gl.drawArrays(gl.TRIANGLES, 0, lights.length * 6);
     gl.depthMask(true);
   }
