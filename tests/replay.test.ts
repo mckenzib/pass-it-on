@@ -1,0 +1,94 @@
+import { describe, expect, test } from 'vitest';
+import { LEVELS } from '../src/levels';
+import { filmOf, Projector, type Film } from '../src/replay';
+import { Recorder, unpack, type Run } from '../src/run';
+import { carryOn, createGame, familySize, step } from '../src/sim/game';
+import type { Input, State } from '../src/sim/types';
+import { lossThenSolved, solved } from './runs';
+
+const first = LEVELS[0], filmed = ({ run, s }: { run: Run; s: State }): Film => filmOf(s.level, run, s.gen, s.tick)!;
+const points = (f: Film) => f.trails.reduce((n, t) => n + t.points.length, 0);
+function watch(film: Film) {
+  const p = new Projector(film), events = [];
+  let frames = 0;
+  while (!p.done) { events.push(...p.next()); frames++; }
+  return { p, events, frames };
+}
+/** The scripted run, but one whole family stops for nothing just after the first checkpoint. */
+function lostLater(): { run: Run; s: State } {
+  const inputs = unpack(solved(first).run[0])!, r = new Recorder();
+  let s = createGame(first), n = 0;
+  while (s.spot === 0) { r.add(inputs[n]); step(s, inputs[n++]); }
+  const lost = s;
+  // They hop aside and stop, until nobody is left.
+  for (let t = 0; s.status === 'play'; t++) { const i = { x: t % 60 < 30 ? 1 : 0, z: 0, jump: false, step: t % 60 === 40 } as Input; r.add(i); step(s, i); }
+  s = carryOn(lost); r.nextPart();
+  // From the checkpoint, the rest of the script: a walk up, a step, and so on to the end.
+  const rest = solved(first), tail = unpack(rest.run[0])!.slice(n);
+  for (const i of tail) { if (s.status !== 'play') break; r.add(i); step(s, i); }
+  return { run: r.run!, s };
+}
+
+describe('a film of a run', () => {
+  test.each(LEVELS.map(l => [l.name, l] as const))('%s lasts 15 to 30 seconds and ends as the run did', (_, l) => {
+    const one = solved(l), film = filmed(one), { p, events, frames } = watch(film);
+    expect(film.upTo.length).toBeGreaterThanOrEqual(900);
+    expect(film.upTo.length).toBeLessThanOrEqual(1800);
+    expect(frames).toBe(film.upTo.length);
+    expect(film.where).toHaveLength(film.upTo.length);
+    expect(film.upTo.every((n, i) => n >= (film.upTo[i - 1] ?? 0))).toBe(true);
+    expect(film.upTo[film.action - 1] - film.upTo[film.action - 91]).toBe(90);
+    expect(film.upTo.at(-1)).toBe(film.upTo[film.action - 1]);
+    expect(film.trails.map(t => t.gen).filter((g, i, all) => g !== all[i - 1])).toEqual(Array.from({ length: one.s.gen + 1 }, (_, i) => i));
+    expect(film.trails.every(t => t.faded === null)).toBe(true);
+    expect(p.state).toEqual(one.s);
+    expect(p.gone).toEqual([]);
+    expect(events.filter(e => e.type === 'won')).toHaveLength(1);
+  });
+
+  test('standing about goes by ten times faster', () => {
+    const idle = new Recorder(), still: Input = { x: 0, z: 0, jump: false, step: false }, inputs = unpack(solved(first).run[0])!;
+    for (let i = 0; i < 6000; i++) idle.add(still);
+    inputs.forEach(i => idle.add(i));
+    const s = createGame(first);
+    unpack(idle.run![0])!.forEach(i => step(s, i));
+    const film = filmed({ run: idle.run!, s }), waited = film.upTo.findIndex(n => n >= 6000);
+    expect(s.status).toBe('won');
+    // 6000 idle ticks weigh as much as 600 busy ones.
+    const busy = film.upTo.findIndex(n => n >= 6600) - waited;
+    expect(waited / busy).toBeLessThan(2.5);
+  });
+
+  test('a family that ran out leaves faint trails, and its bodies go', () => {
+    const film = filmed(lossThenSolved(first)), size = familySize(first, 0);
+    expect(film.trails.filter(t => t.faded !== null).map(t => t.gen)).toEqual(Array.from({ length: size }, (_, i) => i));
+    const { p } = watch(film);
+    expect(p.gone.map(g => g.body.gen)).toEqual(Array.from({ length: size }, (_, i) => i));
+  });
+
+  test('trails from before the last checkpoint stay bright', () => {
+    const run = lostLater(), film = filmOf(first, run.run, run.s.gen, run.s.tick);
+    if (run.s.status !== 'won') throw new Error(`the script did not finish: ${run.s.status} at ${JSON.stringify(run.s.player)}`);
+    const faint = film!.trails.filter(t => t.faded !== null);
+    expect(film!.trails.filter(t => t.gen === 0).every(t => t.faded === null)).toBe(true);
+    // The one who reached the checkpoint did get there: only what came after is faint.
+    expect(new Set(faint.map(t => t.gen)).size).toBe(familySize(first, 1));
+    expect(film!.trails.some(t => t.gen === 1 && t.faded === null)).toBe(true);
+  });
+
+  test('sixty lost families still make a short film that is cheap to draw', () => {
+    const film = filmed(lossThenSolved(first, 60));
+    expect(film.upTo.length).toBeLessThanOrEqual(1770);
+    expect(points(film)).toBeLessThanOrEqual(6000 + film.trails.length);
+  });
+
+  test('no film unless the run plays back to the very same finish', () => {
+    const { run, s } = solved(first);
+    expect(filmOf(first, null, s.gen, s.tick)).toBeNull();
+    expect(filmOf(first, ['!'], s.gen, s.tick)).toBeNull();
+    expect(filmOf(first, [run[0].slice(0, 60).replace(/\d+$/, '')], s.gen, s.tick)).toBeNull();
+    expect(filmOf(first, run, s.gen + 1, s.tick)).toBeNull();
+    expect(filmOf(first, run, s.gen, s.tick + 1)).toBeNull();
+    expect(filmOf(LEVELS[1], run, s.gen, s.tick)).toBeNull();
+  });
+});
