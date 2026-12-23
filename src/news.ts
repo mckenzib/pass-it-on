@@ -8,6 +8,7 @@ export const NEWS: News[] = [
   { title: 'A new sky world', text: 'Four new levels of floating sleepers, lightning and scales, before a tougher fire world.' },
   { title: 'Stuck? Go back a little', text: 'Press R to try again from the last checkpoint. On a phone, pause and choose “Back to checkpoint”.' },
   { title: 'Gold flames', text: 'Finish a level on target and its beacon burns gold. Your best scores already count.' },
+  { title: 'A daily island', text: 'Light every beacon, and a new little island appears on the map each day.' },
 ];
 
 const MOST = 3;                    // a long time away is not a reason for a long list

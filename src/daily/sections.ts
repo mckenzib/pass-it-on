@@ -119,17 +119,17 @@ const curtains: Section = {
   },
 };
 const highWater: Section = {
-  key: 'high water', world: 'lava', needs: [1, 2, 3],
+  key: 'high water', world: 'lava', needs: [2, 3],      // a road for one is short enough to run alone
   build(z, need) {
     const e = z - PLAZA, far = e - 13 - 10.5 * need;
     return { lands: [rock(0, z, e), lowRock(-0.8, e, far), rock(0, far, far - 6)], tides: [flood(-0.8, e, far)], trees: [[4.6, 0, z - 4, 1], [-4.6, 0, far - 4, 0.9]], end: far - 6, before: 'The lava comes and goes. Set off as it starts to drain.', after: 'On a sleeper’s back you are above the lava. Wait there.' };
   },
 };
 const embers: Section = {
-  key: 'embers', world: 'lava', needs: [2, 3],
+  key: 'embers', world: 'lava', needs: [1, 2, 3],
   build(z, need) {
     const e = z - PLAZA, face = e - 8.5, top = CLIFF[need - 1];
-    return { lands: [rock(0, z, e), rock(top, face, face - 18, 4)], floes: [floe(-1.2, e - 2.8), floe(1.2, e - 6.6)], jets: flameGate(1, top, face - 9), trees: [[-4.6, 0, z - 4, 1]], end: face - 18, before: 'Crumbling stones, a wall, and a flame at the top.', after: 'Save one for the flame. Then slip by behind their back.' };
+    return { lands: [rock(0, z, e), rock(top, face, face - 18, 4)], floes: [floe(-1.2, e - 2.8), floe(1.2, e - 6.6)], jets: flameGate(1, top, face - 9), trees: [[-4.6, 0, z - 4, 1]], end: face - 18, before: top ? 'Crumbling stones, a wall, and a flame at the top.' : 'Crumbling stones, then a flame across the way.', after: top ? 'Save one for the flame. Then slip by behind their back.' : 'Slip by behind the sleeper’s back.' };
   },
 };
 

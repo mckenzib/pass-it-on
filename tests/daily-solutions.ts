@@ -93,9 +93,9 @@ const WAYS: Record<string, (p: Pilot, z: number, need: number) => void> = {
     const e = z - PLAZA, face = e - 8.5, top = [0, 0, 2.9, 5.2][need], steps = need - 1, first = p.s.bodies.length;
     const arrive = () => { p.wait(200); hop(p, [-1.2, e - 2.8], [1.2, e - 6.6]); for (const o of p.s.bodies.slice(first, first + steps)) p.go(1.2, o.z, { jumpAt: q => q.y < o.y + 0.9 }); };
     for (let k = 0; k < steps; k++) { arrive(); p.go(1.2, face + 0.8, { jumpAt: () => true, stepAt: atTop }); }
-    arrive(); p.go(1.2, face - 2, { jumpAt: q => q.y < top - 0.1 }).go(-1, face - 11);
+    arrive(); p.go(1.2, face - 2, { jumpAt: q => q.y < top - 0.1 || (!top && q.z > face) }).go(-1, face - 11);
     const b = p.s.bodies[p.s.bodies.length - 1];
-    arrive(); p.go(1.2, face - 2, { jumpAt: q => q.y < top - 0.1 }).go(b.x + 1.3, face - 5).go(b.x + 1.3, face - 11.5);
+    arrive(); p.go(1.2, face - 2, { jumpAt: q => q.y < top - 0.1 || (!top && q.z > face) }).go(b.x + 1.3, face - 5).go(b.x + 1.3, face - 11.5);
   },
 };
 

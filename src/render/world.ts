@@ -516,14 +516,14 @@ export function drawTitle(s: State, clock: number): void {
 let walker: Vec3 | null = null;
 const GREY = hex('#a9b4c4'), DARK = hex('#8793a8');
 
-export interface Isle { open: boolean; done: boolean; world: World; /** Null if finished over the target. Left out in the ending, where every flame is the same. */ medal?: Medal | null }
+export interface Isle { open: boolean; done: boolean; world: World; /** Null if finished over the target. Left out in the ending, where every flame is the same. */ medal?: Medal | null; /** The daily island's bowl has its own color each day. */ bowl?: V3 }
 /** The chain of islands, each with its beacon, and dots leading to the next. */
 export function isles(islands: Isle[], clock: number): void {
-  islands.forEach(({ open, done, world, medal }, i) => {
+  islands.forEach(({ open, done, world, medal, bowl }, i) => {
     const at = islandAt(i), ground = GROUND[world];
     put(ISLE, chain(move(at.x, SEA - 0.4, at.z), scale(2.9, at.y - SEA + 0.4, 2.9)), open ? ground.side : DARK, { top: open ? ground.cap : ground.shut });
     if (open || world !== 'water') grow(world, clock, at.x + (i % 2 ? 1.6 : -1.6), at.y, at.z - 0.5, 0.75);
-    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done && medal !== null ? GOLD : open ? WHITE : GREY, { gloss: 1 });
+    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), bowl ?? (done && medal !== null ? GOLD : open ? WHITE : GREY), { gloss: 1 });
     if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, medal ? 0.95 : medal === null ? 0.6 : 0.8, !!medal);
     if (medal === 'crown') crown(clock, at.x, at.y + 2.75, at.z - 1.1, 0.8);
     if (i === 0) return;
@@ -546,7 +546,7 @@ export function drawMap(islands: Isle[], chosen: number, clock: number): void {
   }
   isles(islands, clock);
   // Once every beacon is lit, the family lives here.
-  if (islands.every(i => i.done)) islands.forEach((_, i) => {
+  if (islands.every(i => i.done || i.bowl)) islands.forEach((_, i) => {
     if (Math.abs(i - chosen) > 5) return;
     const at = islandAt(i);
     for (const s of [-1, 1]) {

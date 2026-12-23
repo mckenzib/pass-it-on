@@ -5,7 +5,7 @@ interface Mods { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKe
 
 let target: EventTarget;
 let kb: Keyboard;
-const on = { pause: vi.fn(), togglePause: vi.fn(), sounds: vi.fn(), music: vi.fn(), restart: vi.fn(), watch: vi.fn(), confirm: vi.fn(), choose: vi.fn(), back: vi.fn() };
+const on = { pause: vi.fn(), togglePause: vi.fn(), sounds: vi.fn(), music: vi.fn(), restart: vi.fn(), watch: vi.fn(), share: vi.fn(), confirm: vi.fn(), choose: vi.fn(), back: vi.fn() };
 
 function fire(type: 'keydown' | 'keyup', code: string, mods: Mods = {}): Event {
   const e = Object.assign(new Event(type, { cancelable: true }), { code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false }, mods);
@@ -111,6 +111,12 @@ describe('commands', () => {
     expect(on.confirm).toHaveBeenCalledTimes(2);
   });
 
+  test('C shares, but not as part of copying something', () => {
+    down('KeyC', { metaKey: true }); down('KeyC', { ctrlKey: true });
+    expect(on.share).not.toHaveBeenCalled();
+    down('KeyC');
+    expect(on.share).toHaveBeenCalledTimes(1);
+  });
   test('V watches the run, once per press', () => {
     down('KeyV'); down('KeyV', { repeat: true }); up('KeyV'); down('KeyV', { metaKey: true });
     expect(on.watch).toHaveBeenCalledTimes(1);

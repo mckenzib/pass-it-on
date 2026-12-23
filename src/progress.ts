@@ -3,9 +3,13 @@ import type { Body, Place } from './sim/types';
 
 /** A level left part way, at its last checkpoint. `run` is the recording up to there, if it was recorded from the start. */
 export interface Resume extends Place { level: number; run?: Run }
+/** A daily island left part way. `level` is its day, and `split` how many stayed behind in each section before this one. */
+export interface DailyResume extends Resume { split: number[] }
+/** The last daily island finished, its best result section by section, and how many have been finished in all. Day 0 is none yet. */
+export interface Daily { day: number; split: number[]; done: number; resume: DailyResume | null }
 /** `best` is the fewest who stayed behind in each finished level. */
 export interface Progress { best: Record<number, number>; sounds: boolean; music: boolean; resume: Resume | null; /** How many pieces of news they have seen. */ news?: number;
-  /** A level left open from before the sky world came in front of it. */ early?: number; /** They finished the game when it had twelve levels. */ beaten?: boolean }
+  /** A level left open from before the sky world came in front of it. */ early?: number; /** They finished the game when it had twelve levels. */ beaten?: boolean; daily?: Daily }
 
 const KEY = 'pass-it-on-v2';
 const OLD_KEY = 'pass-it-on-v1';           // held how many were left of one family, three more than the level needs
@@ -33,6 +37,14 @@ function resumeFrom(v: unknown): Resume | null {
   return bodies.includes(null) ? null : { level, spot, gen, tick, kept: bodies as Body[], ...(isRun(run) && { run }) };
 }
 
+const isSplit = (v: unknown): v is number[] => Array.isArray(v) && v.length < 10 && v.every(count);
+function dailyFrom(v: unknown): Daily | undefined {
+  const d = v as Partial<Daily> | null;
+  if (!d || !count(d.day) || !isSplit(d.split) || !count(d.done)) return undefined;
+  const resume = resumeFrom(d.resume ?? null), split = d.resume?.split;
+  return { day: d.day, split: d.split, done: d.done, resume: resume && isSplit(split) ? { ...resume, split } : null };
+}
+
 export function loadProgress(store: Storage | null, targets: Record<number, number> = {}): Progress {
   const p: Progress = { best: {}, sounds: true, music: true, resume: null };
   try {
@@ -46,6 +58,8 @@ export function loadProgress(store: Storage | null, targets: Record<number, numb
     const was = layout === LAYOUT ? {} : OLD_FIRE[layout === 2 ? 1 : 0];
     if (layout === LAYOUT) { if (count(early)) p.early = early; if (beaten === true) p.beaten = true; }
     if (p.resume && p.resume.level in was) p.resume = null;                    // its sections have moved
+    const daily = dailyFrom((saved as { daily?: unknown }).daily);
+    if (daily) p.daily = daily;
     // Before there were two switches, `muted` meant no sound of any kind.
     p.sounds = sounds !== false && muted !== true;
     p.music = music !== false && muted !== true;
@@ -77,6 +91,15 @@ export function saveResult(p: Progress, level: number, behind: number, store: St
   return save({ ...p, best: { ...p.best, [level]: Math.min(behind, p.best[level] ?? Infinity) } }, store);
 }
 export const saveResume = (p: Progress, resume: Resume | null, store: Storage | null): Progress => save({ ...p, resume }, store);
+const NO_DAYS: Daily = { day: 0, split: [], done: 0, resume: null };
+const total = (split: number[]): number => split.reduce((a, b) => a + b, 0);
+/** Keeps the best result of the latest day. Finishing the same island again does not count twice. */
+export function saveDaily(p: Progress, day: number, split: number[], store: Storage | null): Progress {
+  const was = p.daily ?? NO_DAYS;
+  const now = day > was.day ? { day, split, done: was.done + 1 } : day === was.day && total(split) < total(was.split) ? { split } : {};
+  return save({ ...p, daily: { ...was, ...now } }, store);
+}
+export const saveDailyResume = (p: Progress, resume: DailyResume | null, store: Storage | null): Progress => save({ ...p, daily: { ...(p.daily ?? NO_DAYS), resume } }, store);
 export const saveNews = (p: Progress, news: number, store: Storage | null): Progress => save({ ...p, news }, store);
 export const saveSounds = (p: Progress, sounds: boolean, store: Storage | null): Progress => save({ ...p, sounds }, store);
 export const saveMusic = (p: Progress, music: boolean, store: Storage | null): Progress => save({ ...p, music }, store);

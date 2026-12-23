@@ -1,8 +1,10 @@
 import { chime, areSoundsOn, fanfare, hush, isMusicOn, music, play, recordMusic, setMusic, setSounds, wakeAudio } from './audio';
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
+import { DAILY, dayNumber, islandFor } from './daily/island';
+import { shareText, untilNext } from './daily/share';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { allDone, browserStore, loadProgress, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
+import { allDone, browserStore, loadProgress, saveDaily, saveDailyResume, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
 import { NEWS, newsFor } from './news';
 import { endingStep, type Piece } from './music';
@@ -12,10 +14,10 @@ import { drawGame, drawTitle, resetView, tickView } from './render/world';
 import { filmOf, Projector, type Film } from './replay';
 import { Recorder } from './run';
 import { carryOn, createGame, medalFor, placeOf, step, targetFor } from './sim/game';
-import type { Input, State } from './sim/types';
+import type { Input, Level, State } from './sim/types';
 import { familyNote } from './ui/family';
 import { LevelMap } from './ui/map';
-import { Pads } from './ui/pads';
+import { onTouch, Pads } from './ui/pads';
 import { screens, type Do } from './ui/screens';
 
 const TICK = 1 / 60, MAX_CATCH_UP = 0.1;
@@ -27,6 +29,10 @@ const store = browserStore(), keyboard = new Keyboard();
 let progress = loadProgress(store, Object.fromEntries(LEVELS.map(l => [l.id, targetFor(l)])));
 // A place from an older layout of a level may no longer exist.
 if (progress.resume && !(LEVELS.find(l => l.id === progress.resume!.level)?.spots[progress.resume.spot])) progress = { ...progress, resume: null };
+// The daily island comes after the sixteen levels. `trying` is a day being looked at while developing.
+let trying = 0, today = { day: dayNumber(new Date()), level: islandFor(dayNumber(new Date())) };
+let split: number[] = [];          // how many stayed behind in each section of it so far
+const ISLAND = LEVELS.length;
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
 let recorder = new Recorder(), film: Film | null = null, projector: Projector | null = null, quiet = 0, settled = 0;
 let note = { text: '', ticks: 0 }, waiting = 0;
@@ -48,14 +54,28 @@ function enter(next: Mode): void {
   if (next !== 'ending') screens.words([], '');
   screens.hide();
 }
+const levelAt = (i: number): Level => (i === ISLAND ? today.level : LEVELS[i]);
+const onIsland = (): boolean => game.level.id === DAILY;
+/** Remembers the last checkpoint, or forgets it. The daily island has a place of its own. */
+function keepPlace(there: boolean): void {
+  const run = recorder.run ?? undefined;
+  if (onIsland()) progress = saveDailyResume(progress, there ? { level: today.day, ...placeOf(game), run, split } : null, store);
+  else progress = saveResume(progress, there ? { level: game.level.id, ...placeOf(game), run } : null, store);
+}
+/** Moves on to today's island. Never called while one is being played, so midnight takes nothing away. */
+function turnThePage(): void {
+  const day = trying || dayNumber(new Date());
+  if (day !== today.day) today = { day, level: islandFor(day) };
+}
 /** Plays a level: from the checkpoint last reached, or from the top if `fresh` or there is none. */
 function start(level: number, fresh = false): void {
   current = level;
-  const place = progress.resume;
+  const l = levelAt(level), daily = l.id === DAILY, kept = progress.daily?.resume, place = daily ? kept : progress.resume;
   recorder = new Recorder();
-  if (place?.level !== LEVELS[level].id) game = createGame(LEVELS[level]);
-  else if (fresh) { game = createGame(LEVELS[level]); progress = saveResume(progress, null, store); }
-  else { game = carryOn({ ...place, level: LEVELS[level] }); recorder = new Recorder(place.run ?? null); recorder.nextPart(); }
+  split = [];
+  if (place?.level !== (daily ? today.day : l.id) || !l.spots[place.spot]) game = createGame(l);
+  else if (fresh) { game = createGame(l); keepPlace(false); }
+  else { if (daily) split = kept!.split; game = carryOn({ ...place, level: l }); recorder = new Recorder(place.run ?? null); recorder.nextPart(); }
   note = { text: '', ticks: 0 }; waiting = 0;
   resetView();
   enter('play');
@@ -64,9 +84,10 @@ function start(level: number, fresh = false): void {
 const waitingLevel = (): number => LEVELS.findIndex(l => l.id === progress.resume?.level);
 
 function openMap(chosen?: number): void {
+  turnThePage();
   resetView();
   enter('map');
-  map.show(progress, chosen);
+  map.show(progress, finished() || trying ? today : null, chosen);
 }
 const finished = (): boolean => allDone(progress, LEVELS.map(l => l.id));
 const WORLDS = LEVELS.map(l => l.world ?? 'water');
@@ -130,7 +151,7 @@ function confirm(): void {
   if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
-  else if (mode === 'result') { if (clock < settled) return; if (current + 1 < LEVELS.length) start(current + 1); else if (finished()) openEnding(); else openMap(current); }
+  else if (mode === 'result') { if (clock < settled) return; if (current + 1 < LEVELS.length) start(current + 1); else if (current !== ISLAND && finished()) openEnding(); else openMap(current); }
   else if (mode === 'replay') endReplay();
   else if (mode === 'ending') skipEnding();
 }
@@ -162,10 +183,11 @@ function tick(): void {
     if (e.type === 'refused') note = { text: 'Not here. The next one needs room to arrive.', ticks: 120 };
     if (e.type === 'checkpoint') note = { text: 'Checkpoint! Here’s a fresh family.', ticks: 90 };
     if (e.type === 'out') waiting = RETRY_TICKS;
-    if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) progress = saveResume(progress, { level: game.level.id, ...placeOf(game), run: recorder.run ?? undefined }, store);
-    if (e.type === 'won') progress = saveResume(progress, null, store);
+    if ((e.type === 'checkpoint' || e.type === 'won') && onIsland()) split = [...split, game.gen - split.reduce((a, b) => a + b, 0)];
+    if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) keepPlace(true);
+    if (e.type === 'won') keepPlace(false);
     if (e.type === 'won') cheer(game);
-    if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.gen, store); }
+    if (e.type === 'won') { waiting = PARTY_TICKS; progress = onIsland() ? saveDaily(progress, today.day, split, store) : saveResult(progress, game.level.id, game.gen, store); }
   }
   tickView(game, events);
   if (waiting === 0 || --waiting > 0) return;
@@ -174,10 +196,39 @@ function tick(): void {
     settled = clock + 1;               // someone still jumping for joy must not wave it away unseen
     const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1, dark = finished() ? 0 : LEVELS.filter(l => progress.best[l.id] === undefined).length;
     film = filmOf(game.level, recorder.run, behind, ticks);
+    if (onIsland()) { said = ''; (showAgain = () => screens.island(behind, target, ticks, bestToday(), untilNext(new Date()), film !== null, said))(); return; }
     (showAgain = () => screens.won(behind, target, ticks, last, dark, film !== null))();
   } else {
     newFamily('That was everyone, so a new family sets out from here. You’ve got this!');
   }
+}
+let said = '';                      // what became of the last try at sharing
+/** The result to share: the best of the day, or this one if the save is about some other day. */
+const shareable = (): number[] => (progress.daily?.day === today.day ? progress.daily.split : split);
+const bestToday = (): number => shareable().reduce((a, b) => a + b, 0);
+/** Some browsers only allow the older way. */
+async function copy(text: string): Promise<void> {
+  try { await navigator.clipboard.writeText(text); return; } catch { /* try the older way */ }
+  const box = document.createElement('textarea');
+  box.value = text;
+  document.body.append(box);
+  box.select();
+  const done = document.execCommand('copy');
+  box.remove();
+  if (!done) throw new Error('No way to copy');
+}
+async function share(): Promise<void> {
+  if (mode !== 'result' || !onIsland()) return;
+  const text = shareText(today.day, shareable(), targetFor(game.level), location.origin + location.pathname);
+  try {
+    if (onTouch() && navigator.share) { await navigator.share({ text }); return; }
+    await copy(text);
+    said = 'Copied!';
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return;              // they closed the share sheet
+    said = 'Could not copy';
+  }
+  if (mode === 'result' && onIsland()) showAgain();
 }
 function newFamily(text: string): void {
   game = carryOn({ level: game.level, ...placeOf(game) });
@@ -192,7 +243,7 @@ function tryAgain(): void {
   if ((mode !== 'play' && mode !== 'paused') || game.status === 'won') return;
   if (game.spot === 0) { start(current, true); return; }          // the checkpoint is the start, so the score can start over too
   newFamily('Back to the checkpoint, with a fresh family.');
-  progress = saveResume(progress, { level: game.level.id, ...placeOf(game), run: recorder.run ?? undefined }, store);
+  keepPlace(true);
 }
 
 /** The map's tune on the title too, and quieter whenever something else has the floor. */
@@ -244,7 +295,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   const restart = () => { if (mode === 'paused' || mode === 'result' || (mode === 'play' && game.status === 'won')) start(current, true); else tryAgain(); };
   const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'title' && news.length) closeNews(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
-    pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, back,
+    pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, share: () => void share(), back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
     choose: way => { if (mode === 'map') map.choose(map.chosen + way); },
   });
@@ -252,7 +303,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     const what = (e.target as HTMLElement).dataset.do as Do | undefined;
     if (!what) { confirm(); return; }
     wakeAudio();
-    if (what === 'retry') tryAgain(); else if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else back();
+    if (what === 'retry') tryAgain(); else if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else if (what === 'share') void share(); else back();
   });
   // On the click, not the finger lifting: the click would go on to press whatever comes up next.
   document.getElementById('view')!.addEventListener('click', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
@@ -269,5 +320,7 @@ if (import.meta.env.DEV) {
   const wanted = LEVELS.findIndex(l => l.id === Number(new URLSearchParams(location.search).get('level')));   // ?level=9 goes straight to it
   if (wanted >= 0) start(wanted);
   if (location.search === '?ending') openEnding();
+  trying = Math.max(0, Math.floor(Number(new URLSearchParams(location.search).get('day'))));                  // ?day=3 goes straight to island 3, beaten or not
+  if (trying) { turnThePage(); if (progress.daily && progress.daily.day > trying) progress = { ...progress, daily: undefined }; start(ISLAND); }
   Object.assign(window, { debug: { recordMusic, start, ending: (t = 0) => { openEnding(); while (endTick < t) tickEnd(); }, get game() { return game; }, get mode() { return mode; }, get projector() { return projector; }, run: (inputs: Input[]) => { script = [...inputs]; }, skip: (ticks: number) => { for (let i = 0; i < ticks; i++) tick(); } } });
 }

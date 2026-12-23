@@ -9,8 +9,9 @@ const el = (id: string): HTMLElement => document.getElementById(id)!;
 export const clockText = (ticks: number): string => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 
 /** What a panel's extra buttons can do. On a phone they stand in for keys. */
-export type Do = 'retry' | 'restart' | 'map' | 'music' | 'sounds' | 'watch';
-const LABEL: Record<Do, () => string> = { watch: () => 'Watch your run', retry: () => 'Back to checkpoint', restart: () => 'Start level over', map: () => 'Map', music: () => `Music: ${isMusicOn() ? 'on' : 'off'}`, sounds: () => `Game sounds: ${areSoundsOn() ? 'on' : 'off'}` };
+export type Do = 'retry' | 'restart' | 'map' | 'music' | 'sounds' | 'watch' | 'share';
+let shared = '';
+const LABEL: Record<Do, () => string> = { share: () => shared || (onTouch() ? 'Share' : 'Copy your result'), watch: () => 'Watch your run', retry: () => 'Back to checkpoint', restart: () => 'Start level over', map: () => 'Map', music: () => `Music: ${isMusicOn() ? 'on' : 'off'}`, sounds: () => `Game sounds: ${areSoundsOn() ? 'on' : 'off'}` };
 
 /** Space and Enter work everywhere, so the button is for clicks only. All text here is our own, so it can carry simple markup. */
 function panel(title: string, body: string, go = '', small = '', more: Do[] = [], always: Do[] = []): void {
@@ -30,6 +31,13 @@ export const screens = {
   won: (behind: number, target: number, ticks: number, last: boolean, dark: number, watch: boolean) => panel(behind < target ? 'Better than perfect!' : behind === target ? 'Perfect family!' : 'Passed on!',
     `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind < target ? `The target was ${target}. You’ve earned a crown!` : behind === target ? 'Right on target, so your beacon burns gold.' : `The target is ${target}. Can fewer stay behind?`}${last && dark ? `<br>Light the other ${dark === 1 ? 'beacon' : `${dark} beacons`} to see the ending.` : ''}`,
     last && !dark ? 'Press space to carry on' : last ? 'Press space for the map' : 'Press space for the next level', `${watch ? 'V shows your run. ' : ''}R plays it again.${last ? '' : ' Escape goes to the map.'}`, last ? ['restart'] : ['restart', 'map'], watch ? ['watch'] : []),
+  /** A daily island finished. `best` is today's best so far. */
+  island: (behind: number, target: number, ticks: number, best: number, next: string, watch: boolean, said = '') => {
+    shared = said;
+    panel(behind < target ? 'Better than perfect!' : behind === target ? 'Perfect family!' : 'Island done!',
+      `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind <= target ? `The target was ${target}.` : `The target is ${target}. Can fewer stay behind?`}${best < behind ? ` Your best today is ${best}.` : ''}<br>Next island in ${next}.`,
+      'Press space for the map', `C copies your result. ${watch ? 'V shows your run. ' : ''}R plays it again.`, ['restart'], watch ? ['share', 'watch'] : ['share']);
+  },
   broken: (why: string) => panel('Sorry', why),
   hide: () => { el('panel').hidden = true; },
   /** The family and clock, when there is a game on. */
