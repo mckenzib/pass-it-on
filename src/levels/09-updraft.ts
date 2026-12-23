@@ -19,7 +19,7 @@ export const updraft: Level = {
   beacon: { x: 0, y: 25, z: -118 },
   tips: [
     { spot: 0, before: 'That air is too weak to lift you. But a sleeper is as light as a feather…', after: 'Wait until they settle, climb on, and ride up.' },
-    { spot: 1, before: 'A higher wall. One sleeper won’t be enough.', after: 'Two can float, one on top of the other.' },
+    { spot: 1, before: 'A higher wall. One sleeper won’t be enough.', after: 'Sleepers in the air always settle into a stack. No need to jump first.' },
     { spot: 2, before: 'The air rises out of the clouds here. Whoever falls in will be back.', after: 'Watch them come up, then hop from one to the next.' },
     { spot: 3, before: 'Mind the drop! Then wisps: they only hold you for a moment.', after: 'Over the wisps, and stack up in the air again.' },
     { spot: 4, before: 'Somebody for the gap, and two for the wall.', after: 'Ride up from the clouds, then up the last wall.' },
