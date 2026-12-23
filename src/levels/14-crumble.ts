@@ -20,7 +20,7 @@ export const crumble: Level = {
   spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -33 }, { x: 0, y: 0, z: -59.5 }, { x: 0, y: 5.2, z: -74 }, { x: 0, y: 5.2, z: -104.5 }, { x: 0, y: 12.3, z: -127 }],
   beacon: { x: 0, y: 13.6, z: -169 },
   tips: [
-    { spot: 0, before: 'This rock crumbles as soon as you touch it. Keep moving!', after: 'The stones grow back if you wait a moment.' },
+    { spot: 0, before: 'This rock crumbles as soon as you touch it. Keep moving!', after: 'Stones grow back, unless a sleeper is floating there. Use them as a step!' },
     { spot: 1, before: 'Flames from the left, then flames from the right. Each needs a shield.', after: 'Walk past close behind them, on the side away from the flame.' },
     { spot: 2, before: 'More crumbling stones, then a tall ledge. Stop in mid-air.', after: 'Quick, before it crumbles again!' },
     { spot: 3, before: 'This raft goes through fire from one side, then the other. It needs a shield in the middle.', after: 'Stand behind them, then swap sides before the second flame.' },

@@ -22,7 +22,7 @@ export const thinIce: Level = {
   spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -27 }, { x: 0, y: 2.9, z: -42 }, { x: 0, y: 0, z: -72 }, { x: 0, y: 0, z: -115 }, { x: 0, y: 5.2, z: -130 }],
   beacon: { x: 0, y: 5.2, z: -155 },
   tips: [
-    { spot: 0, before: 'Thin ice cracks as soon as you touch it. Don’t hang about!', after: 'The ice grows back if you wait a moment.' },
+    { spot: 0, before: 'Thin ice cracks as soon as you touch it. Don’t hang about!', after: 'Ice grows back, unless a sleeper is floating there. Use them as a step!' },
     { spot: 1, before: 'A body on thin ice falls through. Stop in mid-air instead.', after: 'Quick, before it breaks again!' },
     { spot: 2, before: 'One little floe in a lot of sea. Too far to jump on either side.', after: 'Float, floe, float.' },
     { spot: 3, before: 'Keep hopping! There are spikes at the far end.', after: 'That’s somewhere to land on the spikes.' },
