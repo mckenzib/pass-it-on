@@ -171,9 +171,10 @@ function tick(): void {
   if (waiting === 0 || --waiting > 0) return;
   if (game.status === 'won') {
     enter('result');
-    const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1;
+    settled = clock + 1;               // someone still jumping for joy must not wave it away unseen
+    const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1, dark = finished() ? 0 : LEVELS.filter(l => progress.best[l.id] === undefined).length;
     film = filmOf(game.level, recorder.run, behind, ticks);
-    (showAgain = () => screens.won(behind, target, ticks, last, last && finished(), film !== null))();
+    (showAgain = () => screens.won(behind, target, ticks, last, dark, film !== null))();
   } else {
     newFamily('That was everyone, so a new family sets out from here. You’ve got this!');
   }
