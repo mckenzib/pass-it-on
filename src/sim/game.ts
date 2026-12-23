@@ -3,7 +3,7 @@ import { burns } from './fire';
 import { holds, moveBodies, moveFloes, moveWinds, windAt } from './ice';
 import { carriers, ferryUnder, levelled, moveFerries } from './movers';
 import { below, BODY_HALF, BODY_HEIGHT, GRAVITY, MAX_FALL, PLAYER_HALF, slide, type Solid } from './physics';
-import { moveDrafts, strikes } from './sky';
+import { caughtByAir, moveDrafts, strikes } from './sky';
 import { length } from './sums';
 import type { Body, BodyKind, GameEvent, Input, Level, Place, State, Vec3 } from './types';
 
@@ -204,6 +204,9 @@ export function step(s: State, input: Input): GameEvent[] {
   const wind = s.level.winds?.length ? windAt(s, p, solidsOf(s)) : 0;
   p.vx = mix(p.vx, (input.x / n) * SPEED + wind, wind ? Math.max(grip, AIR_GRIP) : grip);
   p.vz = mix(p.vz, (input.z / n) * SPEED, grip);
+
+  const air = level.drafts?.length ? caughtByAir(s, SPEED) : null;
+  if (air) { p.vx = air.x * 60; p.vz = air.z * 60; }
 
   // Jump, with coyote time and a buffered press
   s.coyote = p.grounded ? COYOTE_TICKS : s.coyote - 1;

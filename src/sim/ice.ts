@@ -14,11 +14,15 @@ const FLOAT_Y = -1.3;
 const EDGE = 1e-3;
 
 export const holds = (s: State, floe: number): boolean => s.floes[floe] <= CRACK_TICKS;
+const BRUSH = 0.1;                  // how far a carried body may overlap what it brushes past
 const over = (p: Vec3, b: Box, by = 0) => p.x > b.x0 - by && p.x < b.x1 + by && p.z > b.z0 - by && p.z < b.z1 + by;
 
 export function inside(b: Vec3, s: Box): boolean {
   return b.x - BODY_HALF < s.x1 - EDGE && b.x + BODY_HALF > s.x0 + EDGE && b.z - BODY_HALF < s.z1 - EDGE && b.z + BODY_HALF > s.z0 + EDGE && b.y < s.y1 - EDGE && b.y + BODY_HEIGHT > s.y0 + EDGE;
 }
+
+/** Stops a body that is being carried along. A sleeper is a little wider than someone awake, so one left right up against a wall just touches it: that does not count. */
+export const catches = (b: Vec3, s: Box): boolean => inside(b, { ...s, x0: s.x0 + BRUSH, x1: s.x1 - BRUSH, z0: s.z0 + BRUSH, z1: s.z1 - BRUSH });
 
 /** Two bodies side by side closer than their own width, whatever their heights. */
 export const hitsBody = (a: Vec3, b: Vec3): boolean => Math.abs(a.x - b.x) < 0.94 && Math.abs(a.z - b.z) < 0.94;

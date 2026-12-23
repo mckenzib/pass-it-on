@@ -1,4 +1,4 @@
-import { inside } from './ice';
+import { catches, inside } from './ice';
 import { hits, PLAYER_HALF, type Solid } from './physics';
 import { length, wave } from './sums';
 import type { Body, Box, Ferry, Scale, State, Vec3 } from './types';
@@ -68,7 +68,7 @@ function carry(s: State, { id, box }: Carrier, by: Vec3, fixed: Solid[]): void {
     const from = { x: b.x, y: b.y, z: b.z };
     b.x += by.x; b.y += by.y; b.z += by.z;
     // Caught on something: it stays here from now on, and the ferry goes on without it.
-    if (fixed.some(o => inside(b, o))) { Object.assign(b, from); b.on = null; }
+    if (fixed.some(o => (by.x || by.z ? inside : catches)(b, o))) { Object.assign(b, from); b.on = null; }
   }
   if (!p) return;
   if (s.riding === id) {

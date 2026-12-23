@@ -50,6 +50,28 @@ describe('updrafts', () => {
     const q = new Pilot(level).stay(3, -2.5);
     high(q); q.wait(20); expect(q.s.bodies[0].y).toBe(0);
   });
+  test('a sleeper pressed right up against a wall still goes up', () => {
+    const wall = { ...box(-5, 5, -5, 9, -9, -4), side: '', cap: '' }, p = new Pilot(flatLevel({ lands: [...level.lands, wall], drafts: [draft] }));
+    p.go(0, -1); for (let i = 0; i < 60; i++) p.tick({ x: 0, z: -1, jump: false, step: false });
+    expect(p.s.player!.z).toBeCloseTo(-3.6, 1);
+    p.stop(); high(p); p.wait(20);
+    expect(p.s.bodies[0].y).toBeCloseTo(4, 1);
+  });
+  test('it gathers sleepers to its middle as they rise, with whoever stands on them', () => {
+    const p = new Pilot(level).stay(1.2, -1.4), b = p.s.bodies[0];
+    expect(b.x).toBeGreaterThan(1);
+    high(p); p.wait(20); expect(b.x).toBeCloseTo(0, 1); expect(b.z).toBeCloseTo(-2.5, 1);
+    const q = new Pilot(level).stay(1.2, -1.4), c = q.s.bodies[0]; high(q); low(q); Object.assign(c, { x: 1.2, z: -1.4 }); Object.assign(q.s.player!, { x: 1.2, y: 1.1, z: -1.4, vy: 0, grounded: false }); q.wait(10);
+    q.until(s => airLevel(s, draft) > 3.99).wait(20); expect(q.s.player!.y).toBeCloseTo(5, 1); expect(q.s.player!.x).toBeCloseTo(q.s.bodies[0].x, 0);
+  });
+  test('whoever falls in is caught, and comes to rest in the middle, however they jumped', () => {
+    const l = flatLevel({ lands: [{ ...box(-5, 5, -5, 9, 0, 10), side: '', cap: '' }, { ...box(-5, 5, -5, 9, -20, -12), side: '', cap: '' }], drafts: [{ box: box(-5, 5, -1.3, 10, -6, -2), period: 600 }], spots: [{ x: 0, y: 9, z: 7 }], beacon: { x: 0, y: 9, z: -18 } });
+    for (const x of [-3, 0, 2]) for (const jump of [true, false]) {
+      const p = new Pilot(l); p.go(x, 1);
+      for (let t = 0; t < 200 && p.s.player; t++) p.tick({ x: 0, z: -1, jump: jump && p.s.player.z < 0.3, step: false });
+      expect(p.s.bodies[0].z).toBeCloseTo(-4, 0); expect(Math.abs(p.s.bodies[0].x)).toBeLessThan(0.6);
+    }
+  });
   test('someone who falls in a gap is lifted out of it', () => {
     const gap = flatLevel({ lands: [{ ...box(-5, 5, -5, 0, 0, 10), side: '', cap: '' }, { ...box(-5, 5, -5, 0, -10, -4), side: '', cap: '' }], drafts: [{ box: box(-5, 5, -1.3, 3, -4, 0), period: 360 }] });
     const p = new Pilot(gap).go(0, -2);
@@ -131,6 +153,12 @@ describe('scales', () => {
     const p = new Pilot(level); stop(A(p)); p.wait(120);
     expect(tilt(p)).toBe(0); expect(p.s.bodies[0].y).toBeCloseTo(6);
     B(p).stay(() => p.s.player!.x, () => p.s.player!.z).wait(120); expect(tilt(p)).toBe(0);
+  });
+  test('someone left on the very lip of it still counts, and goes down with it', () => {
+    const near = { ...level, lands: [{ ...level.lands[0], z0: -0.1 }, level.lands[1]] }, p = new Pilot(near); p.s.family = 9;
+    p.go(-2.5, 0.6); Object.assign(p.s.player!, { z: -0.55, y: 6 }); p.wait(1);
+    p.stop(); expect(p.s.bodies[0].on).toBe('w.a'); stop(A(p, -1.6)); B(p).wait(120);
+    expect(p.s.bodies[0].y).toBeCloseTo(4, 1); expect(p.s.player!.y).toBeCloseTo(8, 1);
   });
   test('a jump does not count as getting off', () => {
     const p = new Pilot(level); p.s.family = 9;

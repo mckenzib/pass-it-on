@@ -1,10 +1,13 @@
 // The sky world's rules: air that lifts sleepers, and lightning that strikes the highest person. Scales are with the other things that move, in movers.ts.
 import { BODY_HEIGHT, type Solid } from './physics';
-import { hitsBody, inside } from './ice';
+import { catches, hitsBody } from './ice';
 import { offsetAt } from './movers';
 import type { Body, Box, Draft, GameEvent, State, Storm, Vec3 } from './types';
 
 const FLOAT = 7 / 60;               // the fastest a sleeper drifts up or down in the air
+const GATHER = 2.5 / 60;             // how fast the air brings sleepers to its middle
+const CAUGHT = 1.5;                 // someone who has fallen this far is caught by the air
+const REACH = 2.2;                  // and it reaches this far around itself to catch them
 const HIGHER = 0.3;                 // being this much higher than every sleeper makes you the one that is struck
 const STAND = 0.8;                  // someone this close to the middle of a sleeper may be stood on them
 /** A storm rumbles and glows this long before it strikes. */
@@ -21,6 +24,16 @@ export function airLevel(s: State, d: Draft): number {
   return d.box.y0 + (d.box.y1 - d.box.y0) * up;
 }
 
+const toMiddle = (d: Draft, v: Vec3, most: number): { x: number; z: number } => {
+  const by = (lo: number, hi: number, at: number) => Math.max(-most, Math.min(most, (lo + hi) / 2 - at));
+  return { x: by(d.box.x0, d.box.x1, v.x), z: by(d.box.z0, d.box.z1, v.z) };
+};
+/** Someone awake falling a long way into rising air comes straight down in the middle of it. Returns how far to move this tick, or null if they are not falling into any. */
+export function caughtByAir(s: State, speed: number): { x: number; z: number } | null {
+  const p = s.player!, d = p.grounded || p.y > p.from - CAUGHT ? undefined : s.level.drafts?.find(o => over(p, o.box, REACH) && p.y > o.box.y0 - 0.5 && p.y < o.box.y1 + 1);
+  return d ? toMiddle(d, p, speed / 60) : null;
+}
+
 /** Floats the sleepers in each column of air, with whoever stands on them. `fixed` is everything solid that stays put. */
 export function moveDrafts(s: State, fixed: Solid[]): void {
   const p = s.player;
@@ -30,13 +43,18 @@ export function moveDrafts(s: State, fixed: Solid[]): void {
       let to = level;
       for (const o of done) if (hitsBody(o, b)) to = Math.max(to, o.y + BODY_HEIGHT);
       done.push(b);
+      const aside = level > d.box.y0 + 0.02 ? toMiddle(d, b, GATHER) : { x: 0, z: 0 };
+      const rides = !!p && s.onBody && p.grounded && Math.abs(p.y - b.y - BODY_HEIGHT) < 0.02 && Math.abs(p.x - b.x) < STAND + 0.07 && Math.abs(p.z - b.z) < STAND + 0.07;
+      if (aside.x || aside.z) {
+        const at = { ...b, x: b.x + aside.x, z: b.z + aside.z };
+        if (!fixed.some(o => catches(at, o) && !catches(b, o))) { b.x = at.x; b.z = at.z; if (rides) { p.x += aside.x; p.z += aside.z; } }
+      }
       const was = b.y, by = Math.max(-FLOAT, Math.min(FLOAT, to - was));
       b.fall = null;
       if (!by) continue;
       b.y = was + by;
-      if (fixed.some(o => inside(b, o))) { b.y = was; continue; }
-if (!p || Math.abs(p.x - b.x) >= STAND + 0.07 || Math.abs(p.z - b.z) >= STAND + 0.07) continue;
-      if (s.onBody && p.grounded && Math.abs(p.y - was - BODY_HEIGHT) < 0.02) { p.y += by; p.from += by; }
+      if (fixed.some(o => catches(b, o))) { b.y = was; continue; }
+      if (rides) { p.y += by; p.from += by; }
     }
   }
 }
