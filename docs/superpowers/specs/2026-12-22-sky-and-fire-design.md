@@ -1,6 +1,6 @@
 # Sky world and harder fire: design
 
-*December 22, 2026. Draft for Ben to approve.*
+*December 22, 2026. Approved by Ben, and built.*
 
 ## Why
 
@@ -12,8 +12,8 @@ Ben found the ice harder than the fire. Each world should be harder than the las
 |---|---|---|
 | Water | 1 to 4 | 6, 7, 9, 9 (unchanged) |
 | Ice | 5 to 8 | 7, 8, 10, 10 (unchanged) |
-| **Sky** | 9 to 12 | about 10, 11, 12, 13 |
-| **Fire** | 13 to 16 | about 14, 15, 17, 20 (now 10, 10, 13, 17) |
+| **Sky** | 9 to 12 | 10, 11, 12, 13 |
+| **Fire** | 13 to 16 | 14, 15, 17, 20 (were 10, 10, 13, 17) |
 
 Exact numbers come from building and testing. The rule is that no level needs fewer than the one before it, from Ice onward.
 

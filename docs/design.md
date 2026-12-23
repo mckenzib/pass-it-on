@@ -1,6 +1,6 @@
 # Pass It On: plan for the full game
 
-*First written December 12, 2026. Updated December 13, 2026. All twelve levels, the ending and the music are built.*
+*First written December 12, 2026. Updated December 22, 2026. All sixteen levels, the ending and the music are built.*
 
 ## What it is
 
@@ -19,19 +19,24 @@ Ben wants something unique and fun to play on the web, beyond the simple games h
 
 ## What you'd play
 
-**Twelve long levels in three worlds** (changed after Ben's first play-test on 2026-12-12: eight short levels felt too short and too easy). Each level is a journey at least as long as the first test course, with several different obstacles and a checkpoint after each.
+**Sixteen long levels in four worlds** (changed after Ben's first play-test on 2026-12-12: eight short levels felt too short and too easy). Each level is a journey at least as long as the first test course, with several different obstacles and a checkpoint after each.
 
 | World | Levels | Look | Obstacles |
 |---|---|---|---|
 | Water | 1 to 4 | As it is now: sea, islands, morning to afternoon | Gaps, ledges, spikes, buttons and gates, tall walls, ferries, lifts, cannons |
 | Ice | 5 to 8 | Snow, pine trees and a cold sky, morning to afternoon | Slippery ice (a body left while sliding glides on), thin ice that breaks, blizzards that a body shelters you from |
-| Lava | 9 to 12 | Dark rock and volcanoes in a sea of lava, afternoon to night | Walls of fire that a body plugs, flame throwers that a body shields you from, vents that come and go, roads that flood with lava, rock that crumbles |
+| Sky | 9 to 12 | Islands above a sea of cloud, bright morning to dusk with the first stars | Rising air that lifts sleepers, lightning that strikes whoever is highest, scales that tip while someone awake is aboard, wisps that fade |
+| Lava | 13 to 16 | Dark rock and volcanoes in a sea of lava, afternoon to night | Walls of fire that a body plugs, flame throwers that a body shields you from, vents that come and go, roads that flood with lava, rock that crumbles, and the sky's tricks in hotter places |
 
 Water levels: 1 First Steps, 2 Pins and Needles, 3 Hold the Door, 4 The Big Wall. Levels 3 and 4 mix in the most.
 
 Ice levels: 5 Slip and Slide, 6 Thin Ice, 7 Windbreak, 8 The Frozen Peak.
 
-Lava levels: 9 Hot Feet, 10 Crumble, 11 High Tide, 12 The Volcano. Made harder on 2026-12-14, after Ben found them easier than the ice: they combine dangers and need more people, but allow for slow reactions (each can be finished starting 0.4 s late on every flame and tide).
+Sky levels: 9 Updraft, 10 Thunderhead, 11 In the Balance, 12 Above the Clouds.
+
+Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder on 2026-12-14 and again on 2026-12-22, after Ben found them easier than the ice.
+
+**How it gets harder:** by asking for more planning, not faster reactions. People needed: water 6, 7, 9, 9; ice 7, 8, 10, 10; sky 10, 11, 12, 13; lava 14, 15, 17, 20. Every sky and lava level can be finished starting 0.4 s late on every timed danger. The details are in `superpowers/specs/2026-12-22-sky-and-fire-design.md`.
 
 **Family size:** every checkpoint brings a fresh family, so a level never has to be done in one go (changed on 2026-12-13 after Ben found starting over frustrating). Each family is the fewest bodies that stretch needs, plus two spare: three to six people.
 
@@ -92,7 +97,7 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 
 Agreed with Ben on 2026-12-22, in this order. Each is designed, built and played before the next.
 
-1. **A sky world and harder fire, together:** the order becomes water, ice, sky, fire, each harder than the last.
+1. **A sky world and harder fire, together:** built, for Ben to play before it goes live.
 2. **A daily island,** opened by beating the game.
 3. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties. Designed already.
 

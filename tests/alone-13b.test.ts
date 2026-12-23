@@ -1,4 +1,4 @@
 import { hotFeet } from '../src/levels/13-hot-feet';
 import { cannotBeDoneAlone } from './alone';
 
-cannotBeDoneAlone(hotFeet);
+cannotBeDoneAlone(hotFeet, [4, 5]);

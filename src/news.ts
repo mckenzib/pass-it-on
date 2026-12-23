@@ -5,6 +5,7 @@ export interface News { title: string; text: string }
 /** Oldest first. Add to the end and never remove any: each player's save counts how many they have seen. */
 export const NEWS: News[] = [
   { title: 'Instant replay', text: 'Finish a level, then choose “Watch your run” to see your whole family’s journey played back.' },
+  { title: 'A new sky world', text: 'Four new levels of floating sleepers, lightning and scales, before a tougher fire world.' },
 ];
 
 const MOST = 3;                    // a long time away is not a reason for a long list
