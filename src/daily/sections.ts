@@ -1,9 +1,9 @@
 // The box of hand-made sections that daily islands are put together from. Each starts and ends on ground at height 0, so any can follow any other.
-import { DEEP, draft, FROZEN, flameGate, fireWall, flood, floe, ice, isle, LILAC, lowRock, MINT, PINK, rock, ROCK, SAND, scales, SKY, snow, storm } from '../levels/colors';
+import { blizzard, DEEP, draft, FROZEN, flameGate, fireWall, flood, floe, ice, isle, LILAC, lowRock, MINT, PINK, rock, ROCK, SAND, scales, SKY, snow, storm, ventRow } from '../levels/colors';
 import type { Level, World } from '../sim/types';
 
 /** One section laid out in the world. It covers the ground from its start back to `end`. */
-export interface Part extends Partial<Pick<Level, 'walls' | 'spikes' | 'buttons' | 'gates' | 'cannons' | 'jets' | 'tides' | 'drafts' | 'storms' | 'scales' | 'floes'>> {
+export interface Part extends Partial<Pick<Level, 'walls' | 'spikes' | 'buttons' | 'gates' | 'cannons' | 'jets' | 'tides' | 'drafts' | 'storms' | 'scales' | 'floes' | 'ferries' | 'winds'>> {
   lands: Level['lands']; trees: Level['trees']; end: number; before: string; after: string;
 }
 export interface Section {
@@ -59,6 +59,31 @@ const prickles: Section = {
   },
 };
 
+const raft: Section = {
+  key: 'raft', world: 'water', needs: [1, 2],
+  build(z, need, id) {
+    const e = z - PLAZA, far = e - 14, top = CLIFF[1] + (need - 1);
+    return { lands: [sand(0, z, e), sand(top, far, far - 8)], ferries: [{ id, box: { x0: -1.6, x1: 1.6, y0: -0.5, y1: 0, z0: e - 3.4, z1: e - 0.2 }, by: { x: 0, y: 0, z: -10.4 }, period: 560 }], trees: [[-4.6, 0, z - 4, 1], [4.6, top, far - 5, 0.9]], end: far - 8,
+      before: 'The raft goes all the way, but the bank is too high.', after: 'A sleeper on the raft goes wherever it goes.' };
+  },
+};
+const lift: Section = {
+  key: 'lift', world: 'water', needs: [1, 2],
+  build(z, need, id) {
+    const e = z - PLAZA, face = e - 4, top = 7.1 + (need - 1);
+    return { lands: [sand(0, z, e), sand(top, face, face - 8)], ferries: [{ id, box: { x0: -2, x1: 2, y0: -0.6, y1: 0, z0: e - 3.8, z1: e - 0.2 }, by: { x: 0, y: 4.4, z: 0 }, period: 420 }], trees: [[4.6, 0, z - 4, 1], [-4.6, top, face - 5, 1]], end: face - 8,
+      before: 'The lift stops short of the top.', after: 'Leave someone on the lift. They ride along as a step.' };
+  },
+};
+const highRoad: Section = {
+  key: 'high road', world: 'water', needs: [2, 3],
+  build(z, need) {
+    const e = z - PLAZA, edge = e - 9, far = edge - (need === 2 ? 10 : 15), y = CLIFF[1];
+    return { lands: [sand(0, z, e), sand(y, e, edge), sand(y, far, far - 12)], cannons: [{ x: 12, y: y + 0.55, z: far - 6, dir: -1, every: 80, speed: 9, range: 24 }], trees: [[-4.6, 0, z - 4, 1], [4.6, y, e - 4, 0.9], [-4.6, y, far - 10, 0.9]], end: far - 12,
+      before: 'Up the wall, then a long leap from the top.', after: 'Stop in mid-air and you stay there, high and dry.' };
+  },
+};
+
 // ---- Ice ----
 const runway: Section = {
   key: 'runway', world: 'ice', needs: [1, 2, 3],
@@ -80,6 +105,28 @@ const iceGate: Section = {
     const e = z - PLAZA, w = e - 22, edge = w - 9, far = edge - GAP[need - 1];
     return { lands: [snow(0, z, e), ice(0, e, e - 16), snow(0, e - 16, edge), snow(0, far, far - 6)], ...doorway(id, w, 5, 2, FROZEN), buttons: [{ id, x: -3.6, y: 0, z: e - 11 }], trees: [[4.6, 0, z - 5, 1], [-4.6, 0, w - 5, 0.9]], end: far - 6,
       before: 'The button is out on the ice. Slide up to it gently.', after: 'The door is open. There is a gap behind it.' };
+  },
+};
+
+const beams: Section = {
+  key: 'beams', world: 'ice', needs: [1, 2],
+  build(z, need) {
+    const e = z - PLAZA, far = e - 17 - GAP[need];
+    return { lands: [snow(0, z, e), ice(0, e, e - 9, -3.6, -1), ice(0, e - 5.5, e - 17, 1, 3.6), snow(0, far, far - 6)], trees: [[4.6, 0, z - 5, 1], [-4.6, 0, far - 4, 0.9]], end: far - 6, before: 'Two slippery beams, then a gap. Brake early.', after: 'Leap from the end of the second beam.' };
+  },
+};
+const gusts: Section = {
+  key: 'gusts', world: 'ice', needs: [1, 2],
+  build(z, need) {
+    const e = z - PLAZA, far = e - GAP[need];
+    return { lands: [snow(0, z, e), snow(0, far, far - 7)], winds: [{ ...blizzard(-1, 0, e - 0.5, far + 0.5), push: -8, on: 60, off: need === 1 ? 140 : 190 }], trees: [[-4.6, 0, z - 5, 1], [4.6, 0, far - 5, 1]], end: far - 7, before: 'The wind drops every few seconds. Go then.', after: 'Wait for the next lull, then leap.' };
+  },
+};
+const drift: Section = {
+  key: 'drift', world: 'ice', needs: [2, 3],
+  build(z, need) {
+    const e = z - PLAZA, mid = e - GAP[1] - 1.7, far = mid - 1.7 - GAP[need - 1];
+    return { lands: [snow(0, z, e), snow(0, far, far - 6)], floes: [floe(0, mid, 0, 3.4)], trees: [[4.6, 0, z - 5, 1], [-4.6, 0, far - 4, 1]], end: far - 6, before: 'One thin sheet of ice, with a gap on each side.', after: 'No stopping on the ice. Leap again at once.' };
   },
 };
 
@@ -110,6 +157,30 @@ const thunder: Section = {
   },
 };
 
+const updrift: Section = {
+  key: 'updrift', world: 'sky', needs: [1, 2],
+  build(z, need) {
+    const e = z - PLAZA, far = e - (need === 1 ? 8.2 : 13), top = need === 1 ? 3 : 4.5;
+    return { lands: [isle(0, z, e), isle(top, far, far - 8)], drafts: [draft(0, e - 4, -1.3, 1.8, 6, 4, 600), ...(need === 2 ? [draft(0, e - 8.6, -1.3, 3.3, 6, 4, 600)] : [])], trees: [[-4.6, 0, z - 4, 1], [4.6, top, far - 5, 1]], end: far - 8,
+      before: 'Air rises out of the clouds there. Someone could float in it.', after: 'Hop on as they come up, and leap from the top.' };
+  },
+};
+const passing: Section = {
+  key: 'passing storm', world: 'sky', needs: [1, 2],
+  build(z, need) {
+    const e = z - PLAZA, far = e - (need === 1 ? 10 : 14);
+    return { lands: [isle(0, z, e), isle(0, far, far - 7)], storms: [{ box: { x0: -23, x1: -13, y0: -2, y1: 14, z0: far, z1: e }, every: 40, by: { x: 36, y: 0, z: 0 }, period: 640 }], trees: [[4.6, 0, z - 4, 1], [-4.6, 0, far - 5, 1]], end: far - 7, before: 'A storm drifts back and forth over the gap.', after: 'Let it go by, then leap.' };
+  },
+};
+const steppingAir: Section = {
+  key: 'stepping air', world: 'sky', needs: [1, 2, 3],
+  build(z, need) {
+    const e = z - PLAZA, far = e - 9.5, face = far - 9.5, top = [0, 5.2, 8, 9.2][need];
+    return { lands: [isle(0, z, e), isle(0, far, face), isle(top, face, face - 8)], floes: [floe(-1.4, e - 2.9), floe(1.2, e - 6.8)], drafts: [draft(0, face + 1.8, 0, need === 1 ? 3.2 : 4.3)], trees: [[4.6, 0, z - 4, 1], [-4.6, 0, far - 3, 0.9], [4.6, top, face - 5, 1]], end: face - 8,
+      before: 'Crumbling stones, then rising air by a wall.', after: 'The stones grow back. Build the stack in the air.' };
+  },
+};
+
 // ---- Fire ----
 const curtains: Section = {
   key: 'curtains', world: 'lava', needs: [1, 2, 3],
@@ -133,5 +204,30 @@ const embers: Section = {
   },
 };
 
+const vents: Section = {
+  key: 'vents', world: 'lava', needs: [1, 2, 3],
+  build(z, need) {
+    const e = z - PLAZA, face = e - 9, top = CLIFF[need];
+    return { lands: [rock(0, z, face), rock(top, face, face - 8)], jets: ventRow(0, face + 4.5, 5.5, 60, 70), trees: [[-4.6, 0, z - 4, 1], [4.6, top, face - 5, 1]], end: face - 8, before: 'The flames go out for a moment. Run, then climb.', after: 'Everyone has to time it. Then build up the wall.' };
+  },
+};
+const crossfire: Section = {
+  key: 'crossfire', world: 'lava', needs: [2, 3],
+  build(z, need) {
+    const e = z - PLAZA, g = e - 5, end = g - 6 * need - 3;
+    return { lands: [rock(0, z, e), rock(0, e, end, 4), rock(0, end, end - 5)], jets: Array.from({ length: need }, (_, i) => flameGate(i % 2 ? -1 : 1, 0, g - 6 * i)).flat(), trees: [[-4.6, 0, z - 4, 1], [4.6, 0, end - 3, 1]], end: end - 5, before: 'Flames from one side, then from the other.', after: 'The safe side is behind the sleeper. It keeps changing.' };
+  },
+};
+const cinders: Section = {
+  key: 'cinders', world: 'lava', needs: [2, 3],
+  build(z, need) {
+    const e = z - PLAZA, wall = fireWall(0, e - 4), edge = e - 9, far = edge - GAP[need - 1];
+    return { lands: [rock(0, z, e), rock(0, e, edge, 2.5), ...wall.beams, rock(0, far, far - 6)], jets: wall.jets, trees: [[4.6, 0, z - 4, 1], [-4.6, 0, far - 4, 1]], end: far - 6, before: 'Fire across the path, and a gap right behind it.', after: 'Over the sleeper’s back, then mind the edge.' };
+  },
+};
+
 /** Never remove one or change one that has been out: add new ones to the end, with a `from` day. */
-export const BOX: Section[] = [posts, doorkeeper, prickles, runway, thaw, iceGate, air, balance, thunder, curtains, highWater, embers];
+export const BOX: Section[] = [
+  posts, doorkeeper, prickles, raft, lift, highRoad, runway, thaw, iceGate, beams, gusts, drift,
+  air, balance, thunder, updrift, passing, steppingAir, curtains, highWater, embers, vents, crossfire, cinders,
+];

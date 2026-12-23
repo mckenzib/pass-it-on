@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { shareText, untilNext } from '../src/daily/share';
+import { nextIsland, shareText, untilNext } from '../src/daily/share';
 
 const LINK = 'https://example.test/';
 describe('sharing a daily island', () => {
@@ -13,6 +13,10 @@ describe('sharing a daily island', () => {
   test('a very long struggle stays short, and nobody at all still shows', () => {
     expect(shareText(3, [12, 0, 1], 6, LINK)).toContain('🟧×12 ✨ 🟧 ·');
   });
+});
+test('an island finished after midnight does not promise the next one tomorrow', () => {
+  expect(nextIsland(new Date(2026, 11, 22, 16, 48), 2)).toBe('Next island in 7 h 12 min.');
+  expect(nextIsland(new Date(2026, 11, 23, 0, 5), 2)).toBe('A new island is waiting on the map.');
 });
 test('how long until the next island', () => {
   expect(untilNext(new Date(2026, 11, 22, 16, 48))).toBe('7 h 12 min');

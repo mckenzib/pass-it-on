@@ -1,3 +1,3 @@
 import { alone } from './daily-alone';
 
-alone('sky');
+alone('water', 1);

@@ -88,7 +88,7 @@ export function soar(p: Pilot, draft: number, face: number): void {
   p.go(0, face - 1.4, { jumpAt: q => q.y < from + 0.1 && q.y > from - 0.3 });
 }
 /** Leaps out to the sleeper rising out of the clouds in a gap, from z `edge`. */
-function hopTo(p: Pilot, draft: number, edge: number): void {
+export function hopTo(p: Pilot, draft: number, edge: number): void {
   const { box } = p.s.level.drafts![draft], it = p.s.bodies.find(b => b.z < box.z1 && b.z > box.z0)!;
   p.until(() => it.y < 0).until(() => it.y > box.y1 - 0.05).go(() => it.x, () => it.z, { jumpAt: from(edge) });
 }

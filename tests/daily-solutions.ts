@@ -1,7 +1,7 @@
 import type { Pick } from '../src/daily/island';
 import { PLAZA, STAIR, TREAD } from '../src/daily/sections';
 import type { Pilot } from './pilot';
-import { atTop, climbUnder, cross, float, from, hop, over, perch, rise, wade, weigh } from './solutions';
+import { atTop, climb, climbUnder, cross, float, from, hop, hopTo, over, perch, plug, rise, soar, wade, weigh } from './solutions';
 
 /** Where in a list the section starting at z has its own flames, storms and so on. */
 const own = (list: { z?: number; box?: { z1: number } }[] | undefined, z: number): number => list!.findIndex(o => (o.z ?? o.box!.z1) <= z);
@@ -98,6 +98,90 @@ const WAYS: Record<string, (p: Pilot, z: number, need: number) => void> = {
     arrive(); p.go(1.2, face - 2, { jumpAt: q => q.y < top - 0.1 || (!top && q.z > face) }).go(b.x + 1.3, face - 5).go(b.x + 1.3, face - 11.5);
   },
 };
+
+/** Gets across a gap from z `edge` on the sleepers in it. `count` stay behind on the way, and `to` brings each new person to the edge. */
+function ferryOver(p: Pilot, edge: number, far: number, count: number, to: () => void, x = 0, hang = 0): void {
+  const first = p.s.bodies.length;
+  for (let k = 0; k <= count; k++) {
+    if (k) to();
+    let last = edge;
+    for (const b of p.s.bodies.slice(first)) { p.go(x, b.z, { jumpAt: from(last) }); last = b.z; }
+    p.go(x, far - 1.2, { jumpAt: from(last), stepAt: hang && k < count ? q => !q.grounded && q.z < last - hang : undefined });
+  }
+}
+/** Sleepers riding a raft or a lift, one on another. Ends with one more on their backs. */
+function stowaways(p: Pilot, id: string, wait: number, count: number): void {
+  const first = p.s.bodies.length;
+  for (let k = 0; k <= count; k++) {
+    p.go(0, wait).board(id);
+    for (const b of p.s.bodies.slice(first)) p.go(() => b.x, () => b.z, { jumpAt: q => q.y < b.y + 0.9 });
+    if (k < count) p.stop();
+  }
+}
+const ferry = (p: Pilot, z: number): string => p.s.level.ferries!.find(f => f.box.z1 < z)!.id;
+Object.assign(WAYS, {
+  raft: (p, z, need) => { const e = z - PLAZA, id = ferry(p, z); stowaways(p, id, e + 1, need); p.until(() => p.out(id) > 0.97).go(0, e - 15, { jumpAt: q => q.y < 2.8 + need - 1 }); },
+  lift: (p, z, need) => { const e = z - PLAZA, id = ferry(p, z); stowaways(p, id, e + 1.5, need); p.until(() => p.out(id) > 0.97).go(0, e - 5.4, { jumpAt: q => q.y < 6 + need }); },
+  'high road': (p, z, need) => {
+    const e = z - PLAZA, first = p.s.bodies.length, edge = e - 9, far = edge - (need === 2 ? 10 : 15);
+    climb(p, 0, e, 1, 2.9);
+    const step = p.s.bodies[first];
+    ferryOver(p, edge, far, need - 1, () => p.go(0, e + 2).go(0, step.z, { jumpAt: q => q.y < step.y + 0.9 }).go(0, e - 1.3, { jumpAt: q => q.y < 2.8 }), 0, 4.8);
+    p.dash(0, far - 6);
+  },
+  beams: (p, z, need) => {
+    const e = z - PLAZA, along = () => p.go(-2.5, e + 1).go(-2.4, e - 7.3).go(2.4, e - 7.6, { jumpAt: q => q.x < -1 }).go(2.5, e - 15.5);
+    along(); ferryOver(p, e - 17, e - 17 - [0, 8.5, 15][need], need, along, 2.5);
+  },
+  gusts: (p, z, need) => { const e = z - PLAZA, wind = own(p.s.level.winds, z), ready = () => { p.go(0, e + 1.5).lull(wind); }; ready(); ferryOver(p, e, e - [0, 8.5, 15][need], need, ready); },
+  drift: (p, z, need) => {
+    const e = z - PLAZA, mid = e - 10.2, first = p.s.bodies.length;
+    p.go(0, e + 1.5).go(0, mid + 2.5, { jumpAt: from(e) });
+    const a = p.s.bodies[first], out = () => { p.wait(200).go(0, e + 1.5).go(0, a.z, { jumpAt: from(e) }).go(0, mid, { jumpAt: from(a.z) }); };
+    out(); ferryOver(p, mid - 1.7, mid - 1.7 - [0, 0, 8.5, 15][need], need - 1, out);
+  },
+  updrift: (p, z, need) => {
+    const e = z - PLAZA, d = own(p.s.level.drafts, z), off = (q: { z: number }) => q.z < e - 4.4 && q.z > e - 5.1;
+    p.go(0, e + 1).go(0, e - 4, { jumpAt: from(e) });
+    if (need === 1) { p.go(0, e + 1); hopTo(p, d, e); p.go(0, e - 9.8, { jumpAt: off }); return; }
+    p.go(0, e + 1); hopTo(p, d, e); p.go(0, e - 8.6, { jumpAt: off });
+    const b = p.s.bodies[p.s.bodies.length - 1];
+    p.go(0, e + 1); hopTo(p, d, e); p.go(() => b.x, () => b.z, { jumpAt: off }).go(0, e - 14.5, { jumpAt: q => q.z < e - 9 && q.z > e - 9.7 });
+  },
+  'passing storm': (p, z, need) => { const e = z - PLAZA, storm = own(p.s.level.storms, z), ready = () => { p.go(0, e + 1.5).passed(storm); }; ready(); ferryOver(p, e, e - (need === 1 ? 10 : 14), need, ready, 0, 4.8); },
+  'stepping air': (p, z, need) => {
+    const e = z - PLAZA, far = e - 9.5, face = far - 9.5, d = own(p.s.level.drafts, z), mid = face + 1.8;
+    for (let k = 0; k <= need; k++) {
+      p.go(-1.4, e + 1.5).wait(170); hop(p, [-1.4, e - 2.9], [1.2, e - 6.8]); p.go(0, far - 2, { jumpAt: q => q.z > e - 8 && q.z < e - 7 }).go(0, mid + 3.6);
+      if (k) p.settled(d).go(0, mid + 1.7);
+      for (let up = 1; up <= k; up++) p.go(0, mid, { jumpAt: q => q.y < up - 0.1 && q.z < mid + 1.8 });
+      if (k < need) p.stay(0, mid);
+    }
+    soar(p, d, face);
+  },
+  vents: (p, z, need) => {
+    const face = z - PLAZA - 9, row = own(p.s.level.jets, z), top = [0, 2.9, 5.2, 7.1][need], first = p.s.bodies.length;
+    for (let k = 0; k <= need; k++) {
+      p.go(0, face + 6).flameOut(row).go(0, face + 2);
+      for (const b of p.s.bodies.slice(first)) p.go(0, b.z, { jumpAt: q => q.y < b.y + 0.9 });
+      if (k < need) p.go(0, face + 0.8, { jumpAt: () => true, stepAt: atTop }); else p.go(0, face - 1.3, { jumpAt: q => q.y < top - 0.1 });
+    }
+  },
+  crossfire: (p, z, need) => {
+    const g = z - PLAZA - 5, first = p.s.bodies.length;
+    for (let k = 0; k <= need; k++) {
+      // Past each sleeper on the side their body shelters, then across to meet the next flame.
+      for (let i = 0; i < k; i++) { const b = p.s.bodies[first + i], x = b.x + (i % 2 ? -1.3 : 1.3), at = g - 6 * i; p.go(x, at + 2).go(x, at - 2.5); }
+      if (k < need) { const x = k % 2 ? 1.5 : -1.5, at = g - 6 * k; p.go(x, at + 2.5).go(x, at - 2); }
+    }
+  },
+  cinders: (p, z, need) => {
+    const e = z - PLAZA, edge = e - 9;
+    p.go(0, e - 2); plug(p, 0, e - 4);
+    const w = p.s.bodies[p.s.bodies.length - 1];
+    p.go(0, edge + 1.5); ferryOver(p, edge, edge - [0, 0, 8.5, 15][need], need - 1, () => { over(p, w, e - 6); p.go(0, edge + 1.5); });
+  },
+} satisfies typeof WAYS);
 
 /** Plays an island that is not mirrored, from the first section to the beacon. */
 export function solveDaily(p: Pilot, parts: Pick[]): void {

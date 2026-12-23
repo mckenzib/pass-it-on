@@ -1,7 +1,7 @@
 import { chime, areSoundsOn, fanfare, hush, isMusicOn, music, play, recordMusic, setMusic, setSounds, wakeAudio } from './audio';
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { DAILY, dayNumber, islandFor } from './daily/island';
-import { shareText, untilNext } from './daily/share';
+import { nextIsland, shareText } from './daily/share';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
 import { allDone, browserStore, loadProgress, saveDaily, saveDailyResume, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
@@ -196,7 +196,7 @@ function tick(): void {
     settled = clock + 1;               // someone still jumping for joy must not wave it away unseen
     const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1, dark = finished() ? 0 : LEVELS.filter(l => progress.best[l.id] === undefined).length;
     film = filmOf(game.level, recorder.run, behind, ticks);
-    if (onIsland()) { said = ''; (showAgain = () => screens.island(behind, target, ticks, bestToday(), untilNext(new Date()), film !== null, said))(); return; }
+    if (onIsland()) { said = ''; (showAgain = () => screens.island(behind, target, ticks, bestToday(), trying ? 'This is a trial island.' : nextIsland(new Date(), today.day), film !== null, said))(); return; }
     (showAgain = () => screens.won(behind, target, ticks, last, dark, film !== null))();
   } else {
     newFamily('That was everyone, so a new family sets out from here. You’ve got this!');

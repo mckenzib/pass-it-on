@@ -1,3 +1,3 @@
 import { alone } from './daily-alone';
 
-alone('ice');
+alone('lava', 1);

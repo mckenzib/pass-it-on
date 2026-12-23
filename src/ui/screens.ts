@@ -35,7 +35,7 @@ export const screens = {
   island: (behind: number, target: number, ticks: number, best: number, next: string, watch: boolean, said = '') => {
     shared = said;
     panel(behind < target ? 'Better than perfect!' : behind === target ? 'Perfect family!' : 'Island done!',
-      `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind <= target ? `The target was ${target}.` : `The target is ${target}. Can fewer stay behind?`}${best < behind ? ` Your best today is ${best}.` : ''}<br>Next island in ${next}.`,
+      `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind <= target ? `The target was ${target}.` : `The target is ${target}. Can fewer stay behind?`}${best < behind ? ` Your best today is ${best}.` : ''}<br>${next}`,
       'Press space for the map', `C copies your result. ${watch ? 'V shows your run. ' : ''}R plays it again.`, ['restart'], watch ? ['share', 'watch'] : ['share']);
   },
   broken: (why: string) => panel('Sorry', why),
