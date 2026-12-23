@@ -35,7 +35,7 @@ describe('every level', () => {
     // Ben's play-test: each level is a journey, at least as long as the first test course.
     expect(l.spots[0].z - l.beacon.z).toBeGreaterThanOrEqual(85);
     expect(l.spots.length).toBeGreaterThanOrEqual(4);
-    expect(l.spots.length).toBeLessThanOrEqual(7);
+    expect(l.spots.length).toBeLessThanOrEqual(l.id === 16 ? 8 : 7);       // the end of the game is a little longer
     for (const at of [...l.spots, ...l.buttons, l.beacon]) expect(onLand(at)).toBe(true);
     for (const g of l.gates) expect(l.buttons.map(b => b.id)).toContain(g.button);
     for (const b of l.buttons) expect(l.gates.some(g => g.button === b.id)).toBe(true);

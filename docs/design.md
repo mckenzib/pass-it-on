@@ -34,7 +34,7 @@ Ice levels: 5 Slip and Slide, 6 Thin Ice, 7 Windbreak, 8 The Frozen Peak.
 
 Sky levels: 9 Updraft, 10 Thunderhead, 11 In the Balance, 12 Above the Clouds.
 
-Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder on 2026-12-14 and again on 2026-12-22, after Ben found them easier than the ice.
+Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder on 2026-12-14 and again on 2026-12-22, after Ben found them easier than the ice. The Volcano then got an eighth section, the summit, needing six people, because Ben wanted the end of the game to be its hardest part.
 
 **How it gets harder:** by asking for more planning, not faster reactions. People needed: water 6, 7, 9, 9; ice 7, 8, 10, 10; sky 10, 11, 12, 13; lava 14, 15, 17, 20. Every sky and lava level can be finished starting 0.4 s late on every timed danger. The details are in `superpowers/specs/2026-12-22-sky-and-fire-design.md`.
 
@@ -46,7 +46,7 @@ Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder 
 
 **Saving:** the game saves itself at every checkpoint. After a reload, the title offers to carry on from there. It keeps one place, in the level last played.
 
-**Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 18 to 38 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
+**Replay:** after finishing a level, "Watch your run" (or V) plays the whole run in 18 to 43 seconds. Everyone leaves a trail in their own color, including the families that ran out, and it ends on a wide shot of the whole level. The details are in `superpowers/specs/2026-12-22-instant-replay-design.md`.
 
 **What's new:** the first time someone who has played before opens a version with news, the title tells them once. After several updates it shows them together, newest first, three at most. New players never see it. Add news to the end of `src/news.ts`, and only for changes a player would notice.
 

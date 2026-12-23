@@ -553,6 +553,18 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     };
     again(); p.go(0, -166);
     const g = p.s.bodies[p.s.bodies.length - 1];
-    again(); p.go(g.x + 1.3, -162.2).go(g.x + 1.3, -167).go(0, -172.7);
+    again(); p.go(g.x + 1.3, -162.2).go(g.x + 1.3, -167).go(0, -169.7);
+    // The summit
+    p.struck(1); weigh(p, -3.2, -177.2); p.struck(1); weigh(p, -1.6, -177.2);
+    const up = () => { p.go(2.3, -172.8).struck(1); rise(p, 2.3, -177.2, 'summit', 4.5); p.go(2.3, -181.4, { jumpAt: q => q.y < 37.5 }); }, last = () => p.s.bodies[p.s.bodies.length - 1];
+    const { gen: before } = p.s;
+    up(); if (p.s.gen === before) perch(p, -188);
+    up(); p.go(-1, -194).go(-1, -200);
+    const h = last(), left = () => { up(); p.go(h.x + 1.3, -194).go(h.x + 1.3, -201.5); };
+    left(); p.go(1, -201.5).go(1, -207);
+    const i = last(), right = () => { left(); p.go(i.x - 1.3, -202).go(i.x - 1.3, -207.5).go(0, -208.5); };
+    right(); p.stay(0, -212.2);
+    right(); p.settled(1).go(0, -210.5).struck(1).go(0, -212.2, { jumpAt: q => q.y < 38.6 && q.z < -210.4 }); soar(p, 1, -214);
+    p.go(0, -223);
   },
 };
