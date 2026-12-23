@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { LEVELS } from '../src/levels';
 import { filmOf, Projector, type Film } from '../src/replay';
 import { Recorder, unpack, type Run } from '../src/run';
-import { carryOn, createGame, familySize, step } from '../src/sim/game';
+import { carryOn, createGame, familySize, placeOf, step } from '../src/sim/game';
 import type { Input, State } from '../src/sim/types';
+import { Pilot } from './pilot';
 import { lossThenSolved, solved } from './runs';
+import { SOLUTIONS } from './solutions';
 
 const first = LEVELS[0], filmed = ({ run, s }: { run: Run; s: State }): Film => filmOf(s.level, run, s.gen, s.tick)!;
 const points = (f: Film) => f.trails.reduce((n, t) => n + t.points.length, 0);
@@ -75,6 +77,18 @@ describe('a film of a run', () => {
     expect(p.gone.map(g => g.body.gen)).toEqual(Array.from({ length: size }, (_, i) => i));
   });
 
+  test('a family sent back to the checkpoint early fades too, and the film still ends the same', () => {
+    const r = new Recorder(), on: Input = { x: 0, z: -1, jump: false, step: false };
+    let s = createGame(first);
+    while (s.gen < 1) { r.add(on); step(s, on); }
+    for (let i = 0; i < 60; i++) { r.add(on); step(s, on); }
+    expect(s.status).toBe('play');
+    s = carryOn({ level: first, ...placeOf(s) }); r.nextPart();
+    expect([s.gen, s.bodies.length, s.family]).toEqual([1, 0, 1 + first.needs[0] + 2]);
+    const p = new Pilot(first); Object.assign(p.s, s); SOLUTIONS[first.id](p); p.inputs.forEach(i => r.add(i));
+    const f = filmOf(first, r.run, p.s.gen, p.s.tick)!;
+    expect(f.trails[0].faded).not.toBeNull(); expect(f.trails.at(-1)!.faded).toBeNull();
+  });
   test('trails from before the last checkpoint stay bright', () => {
     const run = lostLater(), film = filmOf(first, run.run, run.s.gen, run.s.tick);
     if (run.s.status !== 'won') throw new Error(`the script did not finish: ${run.s.status} at ${JSON.stringify(run.s.player)}`);

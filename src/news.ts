@@ -6,6 +6,7 @@ export interface News { title: string; text: string }
 export const NEWS: News[] = [
   { title: 'Instant replay', text: 'Finish a level, then choose “Watch your run” to see your whole family’s journey played back.' },
   { title: 'A new sky world', text: 'Four new levels of floating sleepers, lightning and scales, before a tougher fire world.' },
+  { title: 'Stuck? Go back a little', text: 'Press R to try again from the last checkpoint. On a phone, pause and choose “Back to checkpoint”.' },
 ];
 
 const MOST = 3;                    // a long time away is not a reason for a long list

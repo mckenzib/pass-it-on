@@ -9,8 +9,8 @@ const el = (id: string): HTMLElement => document.getElementById(id)!;
 export const clockText = (ticks: number): string => `${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}`;
 
 /** What a panel's extra buttons can do. On a phone they stand in for keys. */
-export type Do = 'restart' | 'map' | 'music' | 'sounds' | 'watch';
-const LABEL: Record<Do, () => string> = { watch: () => 'Watch your run', restart: () => 'Start over', map: () => 'Map', music: () => `Music: ${isMusicOn() ? 'on' : 'off'}`, sounds: () => `Game sounds: ${areSoundsOn() ? 'on' : 'off'}` };
+export type Do = 'retry' | 'restart' | 'map' | 'music' | 'sounds' | 'watch';
+const LABEL: Record<Do, () => string> = { watch: () => 'Watch your run', retry: () => 'Back to checkpoint', restart: () => 'Start level over', map: () => 'Map', music: () => `Music: ${isMusicOn() ? 'on' : 'off'}`, sounds: () => `Game sounds: ${areSoundsOn() ? 'on' : 'off'}` };
 
 /** Space and Enter work everywhere, so the button is for clicks only. All text here is our own, so it can carry simple markup. */
 function panel(title: string, body: string, go = '', small = '', more: Do[] = [], always: Do[] = []): void {
@@ -24,9 +24,9 @@ function panel(title: string, body: string, go = '', small = '', more: Do[] = []
 let hintText = '', hudText = '', noteText = '', wordsText = '';
 
 export const screens = {
-  title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. P pauses, N turns the music on or off, M the game sounds.'),
+  title: (resume?: string) => resume ? panel('Pass It On', `Welcome back! You were part way through<br>${resume}.`, 'Press space to carry on', 'Escape goes to the map.', ['map']) : panel('Pass It On', 'One family, one flame. Whenever one of you stops, the body stays behind for the next to climb on. Get the flame to the beacon.', 'Press space to play', 'Arrow keys to move, space to jump, X to stop and become a step. R goes back to the last checkpoint. P pauses, N turns the music on or off, M the game sounds.'),
   news: (news: News[]) => panel('What’s new', news.map(n => `<span class="news"><b>${n.title}</b><br>${n.text}</span>`).join(''), 'Press space to continue'),
-  pause: () => panel('Paused', 'Take your time.', 'Press space to carry on', 'R starts the whole level over. Escape goes to the map.', ['restart', 'map', 'music', 'sounds']),
+  pause: (checkpoint: boolean) => panel('Paused', 'Take your time.', 'Press space to carry on', `${checkpoint ? 'While you play, R goes back to the last checkpoint. ' : ''}From here, R starts the whole level over. Escape goes to the map.`, ['restart', 'map', 'music', 'sounds'], checkpoint ? ['retry'] : []),
   won: (behind: number, target: number, ticks: number, last: boolean, ending: boolean, watch: boolean) => panel('Passed on!',
     `${behind} stayed behind, in ${clockText(ticks)}.<br>${behind < target ? 'That’s better than the target!' : behind === target ? 'Right on target.' : `The target is ${target}. Can fewer stay behind?`}`,
     ending ? 'Press space to carry on' : last ? 'Press space for the map' : 'Press space for the next level', `${watch ? 'V shows your run. ' : ''}R plays it again.${last ? '' : ' Escape goes to the map.'}`, last ? ['restart'] : ['restart', 'map'], watch ? ['watch'] : []),

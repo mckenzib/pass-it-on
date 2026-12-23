@@ -31,7 +31,8 @@ export function filmOf(level: Level, run: Run | null, gen: number, tick: number)
   let trail: Trail | null = null, before: Vec3 | null = null, part = 0;
   const end = playRun(level, run, (s, events, n) => {
     const now = spots.length + 1, p = s.player && { x: s.player.x, y: s.player.y, z: s.player.z };
-    if (n !== part) { part = n; trail = null; before = null; hopeful = []; }
+    // They went back to the checkpoint, or ran out: nothing since then came to anything.
+    if (n !== part) { for (const t of hopeful) t.faded ??= now; part = n; trail = null; before = null; hopeful = []; }
     const passed = events.some(e => e.type === 'checkpoint');
     if (p) {
       if (!trail || trail.gen !== s.gen) { trail = { gen: s.gen, points: [p], ticks: [now], faded: null }; trails.push(trail); hopeful.push(trail); }

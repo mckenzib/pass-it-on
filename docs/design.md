@@ -62,8 +62,8 @@ Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder 
 
 ## Controls
 
-- **Keyboard:** arrow keys or WASD to move, space to jump, X to become a step. P pauses, M mutes, R restarts the level.
-- **Touch:** a thumb stick on the left, and Jump and Stop buttons on the right, with a pause button that leads to starting over, the map and sound. Works with the phone held either way.
+- **Keyboard:** arrow keys or WASD to move, space to jump, X to become a step. R goes back to the last checkpoint with a fresh family; those who already stayed behind still count. P pauses, M mutes. R on the pause screen starts the whole level over.
+- **Touch:** a thumb stick on the left, and Jump and Stop buttons on the right, with a pause button that leads to going back to the checkpoint, starting over, the map and sound. Works with the phone held either way.
 
 ## Look and sound
 

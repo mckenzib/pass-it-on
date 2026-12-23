@@ -112,7 +112,7 @@ function endReplay(): void {
 function pause(): void {
   if (mode !== 'play' || game.status !== 'play') return;
   enter('paused');
-  (showAgain = screens.pause)();
+  (showAgain = () => screens.pause(game.spot > 0))();
 }
 function showTitle(): void {
   (showAgain = () => (news.length ? screens.news(news) : screens.title(LEVELS[waitingLevel()]?.name)))();
@@ -172,12 +172,23 @@ function tick(): void {
     film = filmOf(game.level, recorder.run, behind, ticks);
     (showAgain = () => screens.won(behind, target, ticks, last, last && finished(), film !== null))();
   } else {
-    game = carryOn(game);
-    recorder.nextPart();
-    resetView();
-    enter('play');
-    note = { text: 'That was everyone, so a new family sets out from here. You’ve got this!', ticks: 180 };
+    newFamily('That was everyone, so a new family sets out from here. You’ve got this!');
   }
+}
+function newFamily(text: string): void {
+  game = carryOn({ level: game.level, ...placeOf(game) });
+  recorder.nextPart();
+  waiting = 0;
+  resetView();
+  enter('play');
+  note = { text, ticks: 180 };
+}
+/** Gives up on this family and goes back to the last checkpoint. Whoever already stayed behind still counts, but nobody else has to. */
+function tryAgain(): void {
+  if ((mode !== 'play' && mode !== 'paused') || game.status === 'won') return;
+  if (game.spot === 0) { start(current, true); return; }          // the checkpoint is the start, so the score can start over too
+  newFamily('Back to the checkpoint, with a fresh family.');
+  progress = saveResume(progress, { level: game.level.id, ...placeOf(game), run: recorder.run ?? undefined }, store);
 }
 
 /** The map's tune on the title too, and quieter whenever something else has the floor. */
@@ -226,7 +237,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   tune.addEventListener('click', toggleMusic);
   fx.addEventListener('click', toggleSounds);
   showSwitches();
-  const restart = () => { if (mode === 'play' || mode === 'paused' || mode === 'result') start(current, true); };
+  const restart = () => { if (mode === 'paused' || mode === 'result' || (mode === 'play' && game.status === 'won')) start(current, true); else tryAgain(); };
   const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'title' && news.length) closeNews(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
     pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, back,
@@ -237,7 +248,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     const what = (e.target as HTMLElement).dataset.do as Do | undefined;
     if (!what) { confirm(); return; }
     wakeAudio();
-    if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else back();
+    if (what === 'retry') tryAgain(); else if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else back();
   });
   // On the click, not the finger lifting: the click would go on to press whatever comes up next.
   document.getElementById('view')!.addEventListener('click', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
