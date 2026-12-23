@@ -99,7 +99,7 @@ Agreed with Ben on 2026-12-22, in this order. Each is designed, built and played
 
 1. **A sky world and harder fire, together:** live since 2026-12-22.
 2. **A daily island,** opened by beating the game. Built with twenty-four sections. Ben played the first week and liked it.
-3. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties. Designed already.
+3. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties. Built, for Ben to try.
 
 ## Not included
 

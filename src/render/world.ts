@@ -7,6 +7,7 @@ import { islandAt } from '../ending';
 import { carriers, ferryBox } from '../sim/movers';
 import { airLevel, highest, stormBox, stormSoon } from '../sim/sky';
 import { below } from '../sim/physics';
+import type { Ghost } from '../challenge';
 import type { Body, Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
 import { BALL, camera, chain, clamp, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, turnY, turnZ, type Look, type Mat, type Mesh, type V3 } from './engine';
 import { calm, crown, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
@@ -490,7 +491,23 @@ export const drawBits = (): void => { for (const b of bits) puff(b.x, b.y, b.z, 
 /** Tall, narrow screens see less to each side, so the camera stands further off. */
 export const stepBack = (by: number) => (innerWidth < innerHeight * 0.7 ? by : 1);
 
-export function drawGame(s: State, clock: number): void {
+/** A friend's family, running alongside: faint, and fainter still close by, so they never hide the way. */
+function ghosts(g: Ghost, me: Vec3, clock: number): void {
+  const s = g.state, b = s.level.beacon;
+  const faint = (p: Vec3, most: number) => most * clamp((Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) - 0.6) / 3, 0.3, 1);
+  const pale = (gen: number) => tint(colourOf(gen), c => mix(c, 1, 0.45));
+  const fallen = (o: Body, k: number) => person(clock, o.x, o.y, o.z, 0, pale(o.gen), { asleep: true, alpha: faint(o, 0.3) * k, noShadow: true });
+  for (const o of s.bodies) fallen(o, 1);
+  for (const o of g.gone) if (s.tick - o.at < 40) fallen(o.body, 1 - (s.tick - o.at) / 40);
+  const p = s.status === 'won' ? { x: b.x + 2.4, y: b.y, z: b.z + 1.2 } : s.player;
+  if (p) {
+    const { vx, vz } = s.player ?? { vx: 0, vz: 0 }, going = s.status !== 'won' && Math.hypot(vx, vz) > 1, a = faint(p, 0.55);
+    person(clock, p.x, p.y, p.z, going ? Math.atan2(vx, vz) : 0, pale(s.gen), { walk: going && s.player!.grounded ? 1 : 0, alpha: a, noShadow: true });
+    glow(p.x + 0.5, p.y + 1.25, p.z, 1.1, GOLD, a * 0.7);
+  } else if (s.flight) glow(focus(s).x, focus(s).y, focus(s).z, 1.1, GOLD, 0.4);
+}
+
+export function drawGame(s: State, clock: number, ghost: Ghost | null = null): void {
   const q = focus(s), b = s.level.beacon;
   if (s.status === 'won') aim([b.x + (calm ? 0 : Math.sin(wonTicks * 0.004) * 5), b.y + 4.2, b.z + 8 + PARTY * 0.75], [b.x, b.y + 1.6, b.z]);
   else { const y = Math.max(s.flight ? q.y - 1 : q.y, SEA); const back = stepBack(1.28); aim([q.x * 0.75, y + 5.8 * back, q.z + 9.6 * back], [q.x * 0.8, y + 1, q.z - 3.6]); }
@@ -498,6 +515,7 @@ export function drawGame(s: State, clock: number): void {
   if (s.status === 'won') party(s, clock); else bodies(s, clock);
   if (s.flight) { fire(clock, q.x, q.y, q.z, 0.5); if (s.flight.t % 2 === 0) puff(q.x, q.y - 0.3, q.z, 0.08, GOLD); }
   if (s.player && s.status !== 'won') player(s, clock);
+  if (ghost) ghosts(ghost, q, clock);
   drawBits();
   render(lookOf(s.level), [q.x, q.y, q.z - 9], clock);
 }

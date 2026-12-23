@@ -10,20 +10,20 @@ const LID = roundBox(0.2, 0.045, 0.05, 0.02), MOUTH = roundBox(0.13, 0.05, 0.05,
 const DROP = cone(0.49, 0.01, 1, 20), WOOD = hex('#8a5a3a'), CORE = hex('#fff0b0'), BRIGHT = hex('#ffd000');
 const BAND = cone(0.5, 0.54, 0.26, 24), POINT = cone(0.17, 0.02, 0.42, 10);
 
-export interface Pose { squash?: number; asleep?: boolean; walk?: number; flame?: boolean; /** 1 is solid. */ alpha?: number }
+export interface Pose { squash?: number; asleep?: boolean; walk?: number; flame?: boolean; /** 1 is solid. */ alpha?: number; noShadow?: boolean }
 
 /** One family member, standing on y. `turn` 0 faces the camera. */
-export function person(clock: number, x: number, y: number, z: number, turn: number, col: V3, { squash = 0, asleep = false, walk = 0, flame = false, alpha = 1 }: Pose = {}): void {
+export function person(clock: number, x: number, y: number, z: number, turn: number, col: V3, { squash = 0, asleep = false, walk = 0, flame = false, alpha = 1, noShadow = false }: Pose = {}): void {
   const wide = 1 + squash * 0.6, base = chain(move(x, y, z), turnY(turn), scale(wide, 1 - squash, wide)), swing = Math.sin(clock * 16) * walk;
   const on = (dx: number, dy: number, dz: number) => chain(base, move(dx, dy, dz));
-  put(BODY, on(0, 0.53 + Math.abs(swing) * 0.05, 0), col, { gloss: asleep ? 0.25 : 0.9, alpha });
-  put(MOUTH, on(0, 0.4, 0.43), INK, { gloss: 0, alpha });
+  put(BODY, on(0, 0.53 + Math.abs(swing) * 0.05, 0), col, { gloss: asleep ? 0.25 : 0.9, alpha, noShadow });
+  put(MOUTH, on(0, 0.4, 0.43), INK, { gloss: 0, alpha, noShadow });
   const blink = Math.sin(clock * 1.1 + x) > 0.992 ? 0.1 : 1;
   for (const s of [-1, 1]) {
-    if (asleep) { put(LID, chain(on(s * 0.18, 0.56, 0.43), turnZ(s * -0.18)), INK, { gloss: 0, alpha }); continue; }
-    put(FOOT, on(s * 0.2, 0.09 + Math.max(0, swing * s) * 0.16, swing * s * 0.16 + 0.03), tint(col, c => c * 0.6), { alpha });
-    put(BALL, chain(on(s * 0.18, 0.6, 0.4), scale(0.24, 0.3 * blink, 0.13)), WHITE, { alpha });
-    put(BALL, chain(on(s * 0.18, 0.59, 0.455), scale(0.12, 0.17 * blink, 0.07)), INK, { gloss: 1.5, alpha });
+    if (asleep) { put(LID, chain(on(s * 0.18, 0.56, 0.43), turnZ(s * -0.18)), INK, { gloss: 0, alpha, noShadow }); continue; }
+    put(FOOT, on(s * 0.2, 0.09 + Math.max(0, swing * s) * 0.16, swing * s * 0.16 + 0.03), tint(col, c => c * 0.6), { alpha, noShadow });
+    put(BALL, chain(on(s * 0.18, 0.6, 0.4), scale(0.24, 0.3 * blink, 0.13)), WHITE, { alpha, noShadow });
+    put(BALL, chain(on(s * 0.18, 0.59, 0.455), scale(0.12, 0.17 * blink, 0.07)), INK, { gloss: 1.5, alpha, noShadow });
   }
   if (flame) {
     const a = chain(on(0.5, 0.75, 0.05), turnZ(-0.2));

@@ -2,9 +2,10 @@ import { chime, areSoundsOn, fanfare, hush, isMusicOn, music, play, recordMusic,
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { DAILY, dayNumber, islandFor } from './daily/island';
 import { nextIsland, shareText } from './daily/share';
+import { challengeText, Ghost, judge, linkCode, openCode, type Challenge } from './challenge';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
-import { allDone, browserStore, loadProgress, saveDaily, saveDailyResume, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
+import { allDone, browserStore, isOpen, loadProgress, saveDaily, saveDailyResume, saveMusic, saveNews, saveSounds, saveResult, saveResume } from './progress';
 import { startEngine } from './render/engine';
 import { NEWS, newsFor } from './news';
 import { endingStep, type Piece } from './music';
@@ -36,6 +37,9 @@ const ISLAND = LEVELS.length;
 let mode: Mode = 'title', current = 0, game: State = createGame(LEVELS[0]), clock = 0;
 let recorder = new Recorder(), film: Film | null = null, projector: Projector | null = null, quiet = 0, settled = 0;
 let note = { text: '', ticks: 0 }, waiting = 0;
+let offer: Challenge | null = null, bad: 'damaged' | 'changed' | null = null;       // what a friend's link held
+let ghost: Ghost | null = null;     // their family, while racing it
+let link: string | null = null;     // the run just finished, ready to send
 let script: Input[] = [];          // only filled by the checks at the bottom
 
 const map = new LevelMap(LEVELS, () => { wakeAudio(); start(map.chosen); }, () => { wakeAudio(); openEnding(); });
@@ -58,6 +62,7 @@ const levelAt = (i: number): Level => (i === ISLAND ? today.level : LEVELS[i]);
 const onIsland = (): boolean => game.level.id === DAILY;
 /** Remembers the last checkpoint, or forgets it. The daily island has a place of its own. */
 function keepPlace(there: boolean): void {
+  if (ghost) return;               // a race is not saved, and leaves the place that was
   const run = recorder.run ?? undefined;
   if (onIsland()) progress = saveDailyResume(progress, there ? { level: today.day, ...placeOf(game), run, split } : null, store);
   else progress = saveResume(progress, there ? { level: game.level.id, ...placeOf(game), run } : null, store);
@@ -69,6 +74,7 @@ function turnThePage(): void {
 }
 /** Plays a level: from the checkpoint last reached, or from the top if `fresh` or there is none. */
 function start(level: number, fresh = false): void {
+  dropChallenge();
   current = level;
   const l = levelAt(level), daily = l.id === DAILY, kept = progress.daily?.resume, place = daily ? kept : progress.resume;
   recorder = new Recorder();
@@ -80,10 +86,41 @@ function start(level: number, fresh = false): void {
   resetView();
   enter('play');
 }
+/** Races the family in a friend's link, always from the top. */
+function race(): void {
+  const their = offer!;
+  current = LEVELS.indexOf(their.level);
+  game = createGame(their.level);
+  ghost = new Ghost(their);
+  recorder = new Recorder();
+  split = [];
+  note = { text: '', ticks: 0 }; waiting = 0;
+  resetView();
+  enter('play');
+}
+/** Done with the link, so reloading the page does not bring it back. */
+function dropChallenge(): void {
+  if (offer || bad) history.replaceState(null, '', location.pathname + location.search);
+  offer = bad = ghost = null;
+}
+/** Looks for a challenge in the address. It takes over from whatever is on; a level being played keeps its last checkpoint. */
+async function readAddress(): Promise<void> {
+  const found = await openCode(location.hash, LEVELS);
+  if (!found) return;
+  offer = bad = ghost = null;
+  if (typeof found === 'string') bad = found; else { offer = found; game = createGame(found.level); }
+  projector = null;
+  resetView();
+  enter('title');
+  showTitle();
+}
+const newHere = (): boolean => !progress.resume && Object.keys(progress.best).length === 0;
 /** The level left part way, or -1. */
 const waitingLevel = (): number => LEVELS.findIndex(l => l.id === progress.resume?.level);
 
 function openMap(chosen?: number): void {
+  if (offer && chosen !== undefined && !isOpen(progress, LEVELS[chosen].id)) chosen = undefined;      // a challenge can be on a level still to come
+  dropChallenge();
   turnThePage();
   resetView();
   enter('map');
@@ -138,7 +175,7 @@ function pause(): void {
   (showAgain = () => screens.pause(game.spot > 0))();
 }
 function showTitle(): void {
-  (showAgain = () => (news.length ? screens.news(news) : screens.title(LEVELS[waitingLevel()]?.name)))();
+  (showAgain = () => (bad ? screens.badLink(bad) : offer ? screens.challenge(offer.level.name, offer.gen, newHere()) : news.length ? screens.news(news) : screens.title(LEVELS[waitingLevel()]?.name)))();
 }
 function closeNews(): void {
   news = [];
@@ -147,11 +184,13 @@ function closeNews(): void {
 }
 function confirm(): void {
   wakeAudio();
+  if (mode === 'title' && offer) { race(); return; }
+  if (mode === 'title' && bad) { dropChallenge(); showTitle(); return; }
   if (mode === 'title' && news.length) { closeNews(); return; }
   if (mode === 'title') { if (waitingLevel() >= 0) start(waitingLevel()); else openMap(); }
   else if (mode === 'map') { if (map.canPlay) start(map.chosen); }
   else if (mode === 'paused') enter('play');
-  else if (mode === 'result') { if (clock < settled) return; if (current + 1 < LEVELS.length) start(current + 1); else if (current !== ISLAND && finished()) openEnding(); else openMap(current); }
+  else if (mode === 'result') { if (clock < settled) return; if (ghost) { if (judge(scoreNow(), offer!) === 'lost') race(); else openMap(current); } else if (current + 1 < LEVELS.length) start(current + 1); else if (current !== ISLAND && finished()) openEnding(); else openMap(current); }
   else if (mode === 'replay') endReplay();
   else if (mode === 'ending') skipEnding();
 }
@@ -177,6 +216,7 @@ function tick(): void {
   const input = script.shift() ?? readControls();
   if (game.status === 'play') recorder.add(input);
   const events = step(game, input);
+  ghost?.keepUp(game.tick);
   const heard = new Set<string>();      // a whole row of vents lights with one sound
   for (const e of events) {
     if (!LOCAL.has(e.type) || (near(e.z) && !heard.has(e.type))) { play(e, game.level.world); heard.add(e.type); }
@@ -187,7 +227,7 @@ function tick(): void {
     if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) keepPlace(true);
     if (e.type === 'won') keepPlace(false);
     if (e.type === 'won') cheer(game);
-    if (e.type === 'won') { waiting = PARTY_TICKS; progress = onIsland() ? saveDaily(progress, today.day, split, store) : saveResult(progress, game.level.id, game.gen, store); }
+    if (e.type === 'won') { waiting = PARTY_TICKS; makeLink(); progress = ghost && !isOpen(progress, game.level.id) ? progress : onIsland() ? saveDaily(progress, today.day, split, store) : saveResult(progress, game.level.id, game.gen, store); }
   }
   tickView(game, events);
   if (waiting === 0 || --waiting > 0) return;
@@ -196,11 +236,25 @@ function tick(): void {
     settled = clock + 1;               // someone still jumping for joy must not wave it away unseen
     const behind = game.gen, target = targetFor(game.level), ticks = game.tick, last = current === LEVELS.length - 1, dark = finished() ? 0 : LEVELS.filter(l => progress.best[l.id] === undefined).length;
     film = filmOf(game.level, recorder.run, behind, ticks);
-    if (onIsland()) { said = ''; (showAgain = () => screens.island(behind, target, ticks, bestToday(), trying ? 'This is a trial island.' : nextIsland(new Date(), today.day), film !== null, said))(); return; }
-    (showAgain = () => screens.won(behind, target, ticks, last, dark, film !== null))();
+    said = '';
+    if (ghost) { const mine = scoreNow(), their = offer!, counts = isOpen(progress, game.level.id); (showAgain = () => screens.raced(judge(mine, their), mine, their, counts, film !== null, link !== null, said))(); return; }
+    if (onIsland()) { (showAgain = () => screens.island(behind, target, ticks, bestToday(), trying ? 'This is a trial island.' : nextIsland(new Date(), today.day), film !== null, said))(); return; }
+    (showAgain = () => screens.won(behind, target, ticks, last, dark, film !== null, link !== null, said))();
   } else {
     newFamily('That was everyone, so a new family sets out from here. You’ve got this!');
   }
+}
+const scoreNow = () => ({ gen: game.gen, tick: game.tick });
+/** Gets the link ready during the party, as a phone only opens its share sheet straight after a tap. */
+function makeLink(): void {
+  link = null;
+  if (onIsland()) return;           // that has a result of its own to share
+  const of = game;
+  void linkCode(of.level, recorder.run).then(code => {
+    if (!code || game !== of) return;
+    link = `${location.origin}${location.pathname}#c=${code}`;
+    if (mode === 'result') showAgain();
+  });
 }
 let said = '';                      // what became of the last try at sharing
 /** The result to share: the best of the day, or this one if the save is about some other day. */
@@ -218,17 +272,17 @@ async function copy(text: string): Promise<void> {
   if (!done) throw new Error('No way to copy');
 }
 async function share(): Promise<void> {
-  if (mode !== 'result' || !onIsland()) return;
-  const text = shareText(today.day, shareable(), targetFor(game.level), location.origin + location.pathname);
+  if (mode !== 'result' || (!onIsland() && !link)) return;
+  const from = game, text = link && !onIsland() ? challengeText(game.level.name, game.gen, link) : shareText(today.day, shareable(), targetFor(game.level), location.origin + location.pathname);
   try {
     if (onTouch() && navigator.share) { await navigator.share({ text }); return; }
     await copy(text);
-    said = 'Copied!';
+    said = onIsland() ? 'Copied!' : 'Link copied!';
   } catch (e) {
     if ((e as Error).name === 'AbortError') return;              // they closed the share sheet
     said = 'Could not copy';
   }
-  if (mode === 'result' && onIsland()) showAgain();
+  if (mode === 'result' && game === from) showAgain();
 }
 function newFamily(text: string): void {
   game = carryOn({ level: game.level, ...placeOf(game) });
@@ -241,7 +295,7 @@ function newFamily(text: string): void {
 /** Gives up on this family and goes back to the last checkpoint. Whoever already stayed behind still counts, but nobody else has to. */
 function tryAgain(): void {
   if ((mode !== 'play' && mode !== 'paused') || game.status === 'won') return;
-  if (game.spot === 0) { start(current, true); return; }          // the checkpoint is the start, so the score can start over too
+  if (game.spot === 0) { if (ghost) race(); else start(current, true); return; }          // the checkpoint is the start, so the score can start over too
   newFamily('Back to the checkpoint, with a fresh family.');
   keepPlace(true);
 }
@@ -263,8 +317,8 @@ function frame(now: number): void {
     clock += TICK;
     if (mode === 'play') tick(); else if (mode === 'result') tickView(game, []); else if (mode === 'replay') tickReplay(); else if (mode === 'ending') tickEnd();
   }
-  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else if (mode === 'ending') drawEnding(endTick, clock, WORLDS); else if (mode === 'replay') drawReplay(projector!, clock); else drawGame(game, clock);
-  screens.hud(mode === 'title' || mode === 'map' || mode === 'replay' || mode === 'ending' ? null : game);
+  if (mode === 'title') drawTitle(game, clock); else if (mode === 'map') map.draw(clock); else if (mode === 'ending') drawEnding(endTick, clock, WORLDS); else if (mode === 'replay') drawReplay(projector!, clock); else drawGame(game, clock, ghost);
+  screens.hud(mode === 'title' || mode === 'map' || mode === 'replay' || mode === 'ending' ? null : game, ghost && ghost.state.gen);
   if (mode === 'ending') screens.words(showing(endTick, endingTotal(progress.best)), endTick < FINALE ? 'Press space to skip' : endTick > FINALE + 300 ? 'Press space for the map' : '');
   if (mode === 'replay') screens.words([], 'Press space to skip');
   screens.note(mode === 'play' ? familyNote(game) : '');
@@ -292,8 +346,8 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   tune.addEventListener('click', toggleMusic);
   fx.addEventListener('click', toggleSounds);
   showSwitches();
-  const restart = () => { if (mode === 'paused' || mode === 'result' || (mode === 'play' && game.status === 'won')) start(current, true); else tryAgain(); };
-  const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'title' && news.length) closeNews(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
+  const restart = () => { if (mode === 'paused' || mode === 'result' || (mode === 'play' && game.status === 'won')) { if (ghost) race(); else start(current, true); } else tryAgain(); };
+  const back = () => { if (mode === 'replay') endReplay(); else if (mode === 'title' && news.length && !offer && !bad) closeNews(); else if (mode === 'play' || mode === 'paused' || mode === 'result') openMap(current); else if (mode === 'title' || mode === 'ending') openMap(); };
   keyboard.attach(window, {
     pause, confirm, sounds: toggleSounds, music: toggleMusic, restart, watch, share: () => void share(), back,
     togglePause: () => { if (mode === 'paused') enter('play'); else pause(); },
@@ -303,7 +357,7 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
     const what = (e.target as HTMLElement).dataset.do as Do | undefined;
     if (!what) { confirm(); return; }
     wakeAudio();
-    if (what === 'retry') tryAgain(); else if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else if (what === 'share') void share(); else back();
+    if (what === 'retry') tryAgain(); else if (what === 'music') toggleMusic(); else if (what === 'sounds') toggleSounds(); else if (what === 'restart') restart(); else if (what === 'watch') watch(); else if (what === 'share' || what === 'challenge' || what === 'reply') void share(); else back();
   });
   // On the click, not the finger lifting: the click would go on to press whatever comes up next.
   document.getElementById('view')!.addEventListener('click', () => { if (mode === 'ending' || mode === 'replay') confirm(); });
@@ -311,7 +365,9 @@ if (!startEngine(document.getElementById('view') as HTMLCanvasElement, pause)) {
   // Phones do not always say the window lost focus when you switch apps.
   document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) pause(); });
   if (!news.length && progress.news !== NEWS.length) progress = saveNews(progress, NEWS.length, store);      // a new player starts up to date
-  showTitle();
+  // A moment is needed to unpack a challenge, so the title waits for it rather than flashing past.
+  if (location.hash.startsWith('#c=')) void readAddress(); else showTitle();
+  addEventListener('hashchange', () => void readAddress());
   requestAnimationFrame(frame);
 }
 
