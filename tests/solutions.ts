@@ -4,12 +4,12 @@ import type { Player } from '../src/sim/types';
 import type { Pilot } from './pilot';
 
 /** Take off here, going forward (z gets smaller). */
-const from = (z: number) => (p: Player) => p.z <= z + 0.12 && p.z > z - 0.4;
+export const from = (z: number) => (p: Player) => p.z <= z + 0.12 && p.z > z - 0.4;
 /** Stop at the very top of a jump. */
-const atTop = (p: Player) => !p.grounded && p.vy < 0.4;
+export const atTop = (p: Player) => !p.grounded && p.vy < 0.4;
 
 /** Builds `steps` steps against a cliff at z `face` and gets on top of it, at height `top`. */
-function climb(p: Pilot, x: number, face: number, steps: number, top: number): void {
+export function climb(p: Pilot, x: number, face: number, steps: number, top: number): void {
   const first = p.s.bodies.length;
   for (let k = 0; k <= steps; k++) {
     p.go(x, face + 2);
@@ -20,7 +20,7 @@ function climb(p: Pilot, x: number, face: number, steps: number, top: number): v
 }
 
 /** Crosses a gap from z `edge` to `far` on `count` bodies: falling in each time, or stopping in mid-air `hang` on. */
-function cross(p: Pilot, x: number, edge: number, far: number, count: number, hang = 0): void {
+export function cross(p: Pilot, x: number, edge: number, far: number, count: number, hang = 0): void {
   const first = p.s.bodies.length;
   for (let k = 0; k <= count; k++) {
     let last = edge;
@@ -43,12 +43,12 @@ function shelter(p: Pilot, wind: number, start: number, end: number, count: numb
   }
 }
 /** Hops across thin ice without stopping. */
-function hop(p: Pilot, ...floes: [number, number][]): void {
+export function hop(p: Pilot, ...floes: [number, number][]): void {
   for (const [x, z] of floes) p.go(x, z, { jumpAt: q => q.z - z < 3.1 && q.z - z > 1.5 });
 }
 
 /** Runs a flooding road from z `start` to `end`, waiting out the lava on the backs of those who went before. Each run starts with a leap as the lava begins to drain. */
-function wade(p: Pilot, tide: number, start: number, end: number, count: number, x = 0): void {
+export function wade(p: Pilot, tide: number, start: number, end: number, count: number, x = 0): void {
   const first = p.s.bodies.length;
   for (let k = 0; k <= count; k++) {
     p.go(x, start + 0.2).draining(tide);
@@ -59,18 +59,18 @@ function wade(p: Pilot, tide: number, start: number, end: number, count: number,
   }
 }
 /** Goes over a body that plugs a wall of fire, and on to z `to`. */
-function over(p: Pilot, b: { x: number; y: number; z: number }, to: number): void {
+export function over(p: Pilot, b: { x: number; y: number; z: number }, to: number): void {
   p.go(b.x, b.z + 1.2).go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(b.x, to, { jumpAt: q => q.z > b.z - 0.6 });
 }
 /** Walks into a wall of fire, then the next goes over the body. */
-function plug(p: Pilot, x: number, z: number): void {
+export function plug(p: Pilot, x: number, z: number): void {
   p.go(x, z - 3);
   const b = p.s.bodies[p.s.bodies.length - 1];
   over(p, b, z - 2);
 }
 
 /** `count` sleepers in rising air, one on another, then a ride up and over a wall at z `face`, onto its top. */
-function float(p: Pilot, draft: number, count: number, face: number, start = 3.6, storm = -1): void {
+export function float(p: Pilot, draft: number, count: number, face: number, start = 3.6, storm = -1): void {
   const { box } = p.s.level.drafts![draft], z = (box.z0 + box.z1) / 2;
   for (let k = 0; k <= count; k++) {
     p.go(0, z + start);
@@ -81,7 +81,7 @@ function float(p: Pilot, draft: number, count: number, face: number, start = 3.6
   soar(p, draft, face);
 }
 /** From the back of a sleeper: waits for the top, then leaps to the far side of `face`. */
-function soar(p: Pilot, draft: number, face: number): void {
+export function soar(p: Pilot, draft: number, face: number): void {
   const d = p.s.level.drafts![draft];
   p.until(s => airLevel(s, d) > d.box.y1 - 0.02).wait(3);
   const from = p.s.player!.y;
@@ -93,7 +93,7 @@ function hopTo(p: Pilot, draft: number, edge: number): void {
   p.until(() => it.y < 0).until(() => it.y > box.y1 - 0.05).go(() => it.x, () => it.z, { jumpAt: from(edge) });
 }
 /** Boards the right-hand side of some scales, at x, and waits to be lifted by `up`. */
-function rise(p: Pilot, x: number, z: number, id: string, up: number): void { p.go(x, z + 3.2).go(x, () => z).until(s => s.tilt[id] > up - 0.01); }
+export function rise(p: Pilot, x: number, z: number, id: string, up: number): void { p.go(x, z + 3.2).go(x, () => z).until(s => s.tilt[id] > up - 0.01); }
 /** Up on the scales, one stops in mid-air by the wall at z `face`; the next goes up and over. */
 function ledge(p: Pilot, id: string, z: number, face: number, top: number): void {
   rise(p, 2.3, z, id, 4.5);
@@ -103,9 +103,9 @@ function ledge(p: Pilot, id: string, z: number, face: number, top: number): void
   p.go(b.x, b.z, { jumpAt: q => q.y < b.y + 0.9 }).go(b.x, face - 1.4, { jumpAt: q => q.y < top - 0.1 });
 }
 /** Gets as far as z and stops there, or is struck on the way: either way, somebody sleeps up there. */
-function perch(p: Pilot, z: number): void { const { gen } = p.s; p.go(0, z); if (p.s.gen === gen) p.stop(); }
+export function perch(p: Pilot, z: number): void { const { gen } = p.s; p.go(0, z); if (p.s.gen === gen) p.stop(); }
 /** Up a cliff at z `face` in a storm, on `steps` steps. Then one stops on top to take the lightning, and the next comes up. `back` brings each new person to the cliff. */
-function climbUnder(p: Pilot, storm: number, face: number, top: number, steps: number, back: () => void = () => {}, start = 0): void {
+export function climbUnder(p: Pilot, storm: number, face: number, top: number, steps: number, back: () => void = () => {}, start = 0): void {
   const first = p.s.bodies.length;
   for (let k = 0; k <= steps + 1; k++) {
     if (k) back();
@@ -117,7 +117,7 @@ function climbUnder(p: Pilot, storm: number, face: number, top: number, steps: n
   }
 }
 /** Stops on a side of some scales, at x. */
-const weigh = (p: Pilot, x: number, z: number): void => { p.go(x, z + 3.2).go(x, z).stop(); };
+export const weigh = (p: Pilot, x: number, z: number): void => { p.go(x, z + 3.2).go(x, z).stop(); };
 
 /** The fewest bodies I know of for each level. */
 export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
