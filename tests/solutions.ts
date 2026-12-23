@@ -1,3 +1,4 @@
+import { tideLevel } from '../src/sim/fire';
 import { airLevel } from '../src/sim/sky';
 import type { Player } from '../src/sim/types';
 import type { Pilot } from './pilot';
@@ -395,13 +396,23 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
       if (k < 2) p.go(0, -63.2, { jumpAt: () => true, stepAt: atTop }); else p.go(0, -65.3, { jumpAt: q => q.y < 5.1 });
     }
     wade(p, 0, -69.5, -103.5, 2);
-    const last = p.s.level.jets!.length - 1, next = p.s.bodies.length;
+    const last = p.s.level.jets!.findIndex(j => j.z === -110.5), next = p.s.bodies.length;
     for (let k = 0; k <= 2; k++) {
       p.go(0, -109).flameOut(last).go(0, -113);
       for (const o of p.s.bodies.slice(next)) p.go(0, o.z, { jumpAt: q => q.y < o.y + 0.9 });
       if (k < 2) p.go(0, -114.2, { jumpAt: () => true, stepAt: atTop }); else p.go(0, -116.3, { jumpAt: q => q.y < 10.3 });
     }
-    p.go(0, -126);
+    p.go(0, -132).go(0, -137, { jumpAt: from(-133) });
+    const ride = () => { p.go(0, -132); hopTo(p, 0, -133); p.go(0, -142.6, { jumpAt: q => q.z < -137.4 && q.z > -138.1 }).go(0, -146.6); };
+    for (let k = 0; k <= 3; k++) {
+      ride();
+      if (k) p.settled(1).go(0, -148.5);
+      for (let up = 1; up <= Math.min(k, 2); up++) p.go(0, -150.2, { jumpAt: q => q.y < 13.4 + up - 0.1 && q.z < -148.4 });
+      if (k < 2) { p.stay(0, -150.2); continue; }
+      soar(p, 1, -152);
+      if (k === 2) p.go(0, -167); else over(p, p.s.bodies[p.s.bodies.length - 1], -166);
+    }
+    p.go(0, -176);
   },
   14: p => {
     const out = () => { p.wait(200); hop(p, [-1.5, -6.8], [1.5, -10.9], [-1.5, -15]); };
@@ -427,13 +438,18 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     const d = p.s.bodies[p.s.bodies.length - 1];
     p.go(1.2, -77).board('raft').go(() => d.x + 1.25, () => d.z, { maxTicks: 60 }).until(() => d.z < -87);
     p.go(() => d.x - 1.25, () => d.z).until(() => p.out('raft') > 0.97).go(0, -104.5);
-    climb(p, 0, -109, 2, 10.4);
-    const vents = p.s.level.jets!.findIndex(j => j.z === -114.5), steps = p.s.bodies.slice(-2);
+    climb(p, 0, -109, 3, 12.3);
+    const vents = p.s.level.jets!.findIndex(j => j.z === -114.5), steps = p.s.bodies.slice(-3);
     p.go(0, -113).flameOut(vents).go(-1, -121);
     const e = p.s.bodies[p.s.bodies.length - 1];
     p.go(0, -107);
     for (const o of steps) p.go(o.x, o.z, { jumpAt: q => q.y < o.y + 0.9 });
-    p.go(0, -110.3, { jumpAt: q => q.y < 10.3 }).go(e.x + 1.3, -113).flameOut(vents).go(e.x + 1.3, -121.5).go(0, -127);
+    p.go(0, -110.3, { jumpAt: q => q.y < 12.2 }).go(e.x + 1.3, -113).flameOut(vents).go(e.x + 1.3, -121.5).go(0, -127);
+    for (const x of [-3.4, -2.3, -1.2]) { p.go(x, -140); weigh(p, x, -149.2); }
+    const up = () => { p.go(2.3, -140); rise(p, 2.3, -149.2, 'dip', 7); p.go(2.3, -153.5, { jumpAt: q => q.y < 13.5 }); };
+    up(); p.go(1, -162);
+    const f = p.s.bodies[p.s.bodies.length - 1];
+    up(); p.go(f.x - 1.3, -157).go(f.x - 1.3, -162).go(0, -169);
   },
   15: p => {
     wade(p, 0, 0, -34, 2);
@@ -466,7 +482,25 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
     isle(1.3, -101);
     isle(far.x, far.z).go(0, -137.2, { jumpAt: q => q.z < -134.4 && q.z > -135.8 });
     cross(p, 0, -143, -158, 2, 4.8);
-    p.go(0, -169);
+    p.go(0, -168);
+    // Two islands, then two sleepers in the air by the wall. The last stretch waits until the lava and the air are both on their way down.
+    const { box } = p.s.level.drafts![0], tide = p.s.level.tides![3], islands: { x: number; y: number; z: number }[] = [];
+    const both = () => p.until(s => airLevel(s, p.s.level.drafts![0]) > box.y1 - 0.01 && tideLevel(s, tide) > tide.box.y1 - 0.01).draining(3);
+    for (let k = 0; k <= 4; k++) {
+      let last = -176;
+      const off = (q: Player) => q.z > last - 0.5;
+      p.go(0, -175.8).draining(3);
+      for (const b of islands) {
+        p.go(0, b.z, { jumpAt: q => off(q) || (q.y < b.y + 0.9 && q.z < b.z + 1.6) }); last = b.z;
+        if (last < -195) both(); else p.draining(3);
+      }
+      if (k < 2) { p.go(0, -188.7 - 12.5 * k, { jumpAt: off }).stop(); islands.push(p.s.bodies[p.s.bodies.length - 1]); continue; }
+      p.go(0, -210.4, { jumpAt: off });
+      for (let up = 1; up <= k - 2; up++) p.go(0, -212.2, { jumpAt: q => q.y < 5.7 + up - 0.1 && q.z < -210.2 });
+      if (k < 4) p.stay(0, -212.2);
+    }
+    soar(p, 0, -214);
+    p.go(0, -225);
   },
   16: p => {
     const lanes = () => p.dash(0, -2).dash(0, -7);
@@ -505,13 +539,20 @@ export const SOLUTIONS: Record<number, (p: Pilot) => void> = {
       else p.go(0, -90, { jumpAt: q => q.y < 16.6 });
     }
     cross(p, 0, -95.5, -115.3, 3, 4.8);
-    const top = p.s.bodies.length, vents = p.s.level.jets!.findIndex(j => j.z === -132);
-    climb(p, 0, -124.3, 3, 23.8);
-    const stairs = p.s.bodies.slice(top);
-    p.go(0, -130.3).flameOut(vents).go(0, -134.5).dash(0, -137).go(0, -144);
-    const e = p.s.bodies[p.s.bodies.length - 1];
-    p.go(0, -122);
-    for (const o of stairs) p.go(o.x, o.z, { jumpAt: q => q.y < o.y + 0.9 });
-    p.go(0, -125.6, { jumpAt: q => q.y < 23.7 }).go(0, -130.3).flameOut(vents).go(0, -134.5).dash(0, -137).go(e.x + 1.3, -139.5).go(e.x + 1.3, -144.5).go(0, -150);
+    p.go(-1, -125.5);
+    const e = p.s.bodies[p.s.bodies.length - 1], by = () => p.go(e.x + 1.3, -121).go(e.x + 1.3, -126);
+    by(); weigh(p, -3.2, -133.2); by(); weigh(p, -1.6, -133.2);
+    by(); rise(p, 2.3, -133.2, 'last', 4.5); p.go(2.3, -137.5, { jumpAt: q => q.y < 23.1 }).go(0, -138.5);
+    float(p, 0, 2, -147);
+    perch(p, -151);
+    const vents = p.s.level.jets!.findIndex(j => j.z === -154.7), again = () => {
+      p.go(0, -141.6).settled(0).go(0, -143.5);
+      for (let up = 1; up <= 2; up++) p.go(0, -145.2, { jumpAt: q => q.y < 23.2 + up - 0.1 && q.z < -143.4 });
+      soar(p, 0, -147);
+      p.go(1.3, -149).go(1.3, -153).flameOut(vents).go(1.3, -157.2).dash(1.3, -159.7);
+    };
+    again(); p.go(0, -166);
+    const g = p.s.bodies[p.s.bodies.length - 1];
+    again(); p.go(g.x + 1.3, -162.2).go(g.x + 1.3, -167).go(0, -172.7);
   },
 };

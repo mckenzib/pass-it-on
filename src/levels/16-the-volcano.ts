@@ -1,14 +1,15 @@
 import type { Level } from '../sim/types';
-import { fireWall, flameGate, flood, floe, lowRock, rock, ventRow } from './colors';
+import { draft, fireWall, flameGate, flood, floe, lowRock, rock, scales, storm, ventRow } from './colors';
 
 const wall = fireWall(0, -15.5);
 
-/** Cannons, a wall of fire and a float; crumbling stones and a very tall climb; a flooding road with flames from both sides; a lift that needs two steps; a long bridge in the sky; the top. */
+/** Cannons, a wall of fire and a float; crumbling stones and a very tall climb; a flooding road with flames from both sides; a lift that needs two steps; a long bridge in the sky; flames and scales; rising air to the top, in a storm. */
 export const theVolcano: Level = {
-  id: 16, name: 'The Volcano', world: 'lava', time: 'night', needs: [2, 3, 3, 2, 3, 4],
+  id: 16, name: 'The Volcano', world: 'lava', time: 'night', needs: [2, 3, 3, 2, 3, 3, 4],
   lands: [
     rock(0, 8, -11), rock(0, -11, -20, 2.5), rock(0, -28.5, -35.5), rock(7.1, -44.3, -51.5), lowRock(6.3, -51.5, -77.5), rock(7.1, -77.5, -84.5),
-    ...wall.beams, rock(16.7, -88.5, -95.5), rock(16.7, -115.3, -124.3), rock(23.8, -124.3, -156),
+    ...wall.beams, rock(16.7, -88.5, -95.5), rock(16.7, -115.3, -131),
+    rock(23.2, -135.6, -147), rock(31.2, -147, -179),
   ],
   walls: [], spikes: [], buttons: [], gates: [],
   floes: [floe(-1.4, -38.4), floe(1.2, -42.3)],
@@ -16,22 +17,27 @@ export const theVolcano: Level = {
   cannons: [
     { x: -12, y: 0.55, z: -2, dir: 1, every: 72, speed: 9, range: 24 },
     { x: 12, y: 0.55, z: -7, dir: -1, every: 72, after: 36, speed: 9, range: 24 },
-    { x: 12, y: 24.35, z: -137, dir: -1, every: 66, speed: 10, range: 24 },
+    { x: 12, y: 31.75, z: -159.7, dir: -1, every: 66, speed: 10, range: 24 },
   ],
   jets: [
     ...wall.jets, ...flameGate(1, 6.3, -60, [0.5, 1.65, 2.8]), ...flameGate(-1, 6.3, -69, [0.5, 1.65, 2.8]),
-    ...ventRow(23.8, -132, 5.5, 60, 80), ...flameGate(1, 23.8, -142),
+    ...flameGate(1, 16.7, -123.5), ...ventRow(31.2, -154.7, 5.5, 60, 80), ...flameGate(1, 31.2, -164.7),
   ],
   tides: [flood(6.3, -51.5, -77.5, 340)],
-  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -31.5 }, { x: 0, y: 7.1, z: -47.5 }, { x: 0, y: 7.1, z: -80 }, { x: 0, y: 16.7, z: -91 }, { x: 0, y: 16.7, z: -118.3 }],
-  beacon: { x: 0, y: 23.8, z: -150 },
+  scales: [scales('last', -133.2, 16.7, 4.5, 4.5)],
+  // Three strikes to each turn of the air, and none as it lets go of you at the top.
+  drafts: [draft(0, -145.2, 23.2, 4.3, 3, 3, 390)],
+  storms: [storm(31.2, -147, -163.2, 130, 65)],
+  spots: [{ x: 0, y: 0, z: 5 }, { x: 0, y: 0, z: -31.5 }, { x: 0, y: 7.1, z: -47.5 }, { x: 0, y: 7.1, z: -80 }, { x: 0, y: 16.7, z: -91 }, { x: 0, y: 16.7, z: -118.3 }, { x: 0, y: 23.2, z: -138.5 }],
+  beacon: { x: 0, y: 31.2, z: -172.7 },
   tips: [
     { spot: 0, before: 'The volcano! Past the cannons, then somebody has to face the fire.', after: 'Through the gap they made, and over the lava.' },
     { spot: 1, before: 'Crumbling stones and the tallest climb yet. Keep your steps in mid-air.', after: 'Climb on, and go again.' },
     { spot: 2, before: 'Rising lava, with flames from the left and then the right. Two shields, and somebody to stand on.', after: 'Wait on the island between the flames until the lava drains.' },
     { spot: 3, before: 'You know this lift, but now it stops much too low.', after: 'One step on top of another, then ride up.' },
     { spot: 4, before: 'A long bridge across the sky, with lava a long way down.', after: 'One more stretch of bridge.' },
-    { spot: 5, before: 'The very top! Three steps up, then flames, a cannon, and one last gate of fire.', after: 'The last beacon is just up there. Pass it on!' },
+    { spot: 5, before: 'Flames, and then scales. One to block, and two to weigh.', after: 'Over to the other side, and up.' },
+    { spot: 6, before: 'The very top, in a storm! Float up, and don’t be the highest for long.', after: 'The last beacon is just up there. Pass it on!' },
   ],
-  trees: [[-4.6, 0, 5, 1], [4.6, 0, 2, 0.9], [4.6, 0, -30.5, 0.9], [-4.6, 0, -33.5, 1], [-4.7, 7.1, -49.5, 0.9], [4.7, 7.1, -46.5, 1], [4.7, 7.1, -81.5, 0.9], [-4.7, 16.7, -93.5, 0.9], [4.7, 16.7, -90.5, 1], [-4.6, 16.7, -121.3, 1], [4.6, 16.7, -118.3, 0.8], [-4.6, 23.8, -128, 1], [4.6, 23.8, -146, 0.9], [-4.4, 23.8, -154, 1.2], [4.4, 23.8, -154, 1]],
+  trees: [[-4.6, 0, 5, 1], [4.6, 0, 2, 0.9], [4.6, 0, -30.5, 0.9], [-4.6, 0, -33.5, 1], [-4.7, 7.1, -49.5, 0.9], [4.7, 7.1, -46.5, 1], [4.7, 7.1, -81.5, 0.9], [-4.7, 16.7, -93.5, 0.9], [4.7, 16.7, -90.5, 1], [-4.6, 16.7, -121.3, 1], [4.6, 16.7, -118.3, 0.8], [4.6, 23.2, -139, 0.9], [-4.6, 31.2, -150.7, 1], [4.6, 31.2, -168.7, 0.9], [-4.4, 31.2, -177, 1.2], [4.4, 31.2, -177, 1]],
 };
