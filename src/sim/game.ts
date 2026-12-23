@@ -34,6 +34,10 @@ const SPARE = 2;
 export const familySize = (level: Level, spot: number): number => (level.needs[spot] ?? 0) + SPARE;
 /** The fewest who can stay behind in the whole level. */
 export const targetFor = (level: Level): number => level.needs.reduce((a, b) => a + b, 0);
+/** Gold for a finish on target. A crown for a better one, which a few levels allow. */
+export type Medal = 'gold' | 'crown';
+export const medalFor = (level: Level, behind: number | undefined): Medal | null =>
+  behind === undefined || behind > targetFor(level) ? null : behind === targetFor(level) ? 'gold' : 'crown';
 
 export function createGame(level: Level): State {
   const s: State = {

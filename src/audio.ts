@@ -58,6 +58,13 @@ export function chime(n: number): void {
 }
 const tune = (...notes: number[]): void => notes.forEach((f, i) => beep(f, 0.22, 'triangle', 0.07, 0, i * 0.09));
 
+/** On top of the usual tune, for a finish on target. A crown gets a last flourish. */
+export function fanfare(crown: boolean): void {
+  const chord = (at: number, length: number, ...notes: number[]) => notes.forEach(f => { beep(f, length, 'triangle', 0.045, 0, at); beep(f * 2, length * 0.6, 'sine', 0.02, 0, at); });
+  chord(0.55, 0.2, 784, 988, 1175); chord(0.75, 0.2, 784, 988, 1175); chord(0.98, 1.5, 1047, 1319, 1568);
+  if (crown) [1568, 1760, 2093, 2637, 3136].forEach((f, i) => beep(f, 0.7, 'sine', 0.04, 0, 1.45 + i * 0.08));
+}
+
 export function play(e: GameEvent, world: World = 'water'): void {
   const stone = world === 'lava';
   switch (e.type) {

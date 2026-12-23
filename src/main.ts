@@ -1,4 +1,4 @@
-import { chime, areSoundsOn, hush, isMusicOn, music, play, recordMusic, setMusic, setSounds, wakeAudio } from './audio';
+import { chime, areSoundsOn, fanfare, hush, isMusicOn, music, play, recordMusic, setMusic, setSounds, wakeAudio } from './audio';
 import { endingTotal, FINALE, islandAt, litAt, showing, total } from './ending';
 import { Keyboard } from './input';
 import { LEVELS } from './levels';
@@ -11,7 +11,7 @@ import { drawReplay } from './render/replay';
 import { drawGame, drawTitle, resetView, tickView } from './render/world';
 import { filmOf, Projector, type Film } from './replay';
 import { Recorder } from './run';
-import { carryOn, createGame, placeOf, step, targetFor } from './sim/game';
+import { carryOn, createGame, medalFor, placeOf, step, targetFor } from './sim/game';
 import type { Input, State } from './sim/types';
 import { familyNote } from './ui/family';
 import { LevelMap } from './ui/map';
@@ -86,6 +86,7 @@ function tickEnd(): void {
 function skipEnding(): void {
   if (endTick < FINALE - 1) { endTick = FINALE - 1; jumpMusic = true; resetView(); } else openMap();
 }
+const cheer = (s: State): void => { const medal = medalFor(s.level, s.gen); if (medal) fanfare(medal === 'crown'); };
 const REPLAY_SOUNDS = new Set(['stay', 'lost', 'checkpoint']);
 function watch(): void {
   if (mode !== 'result' || !film) return;
@@ -100,6 +101,7 @@ function tickReplay(): void {
   if (p.done) { endReplay(); settled = clock + 0.6; return; }
   const events = p.next(), won = events.find(e => e.type === 'won'), heard = won ?? (quiet-- <= 0 ? events.find(e => REPLAY_SOUNDS.has(e.type)) : undefined);
   if (heard) { play(heard, p.state.level.world); quiet = 5; }
+  if (won) cheer(p.state);
   tickView(p.state, events);
 }
 function endReplay(): void {
@@ -162,6 +164,7 @@ function tick(): void {
     if (e.type === 'out') waiting = RETRY_TICKS;
     if (e.type === 'checkpoint' || (e.type === 'out' && game.spot > 0)) progress = saveResume(progress, { level: game.level.id, ...placeOf(game), run: recorder.run ?? undefined }, store);
     if (e.type === 'won') progress = saveResume(progress, null, store);
+    if (e.type === 'won') cheer(game);
     if (e.type === 'won') { waiting = PARTY_TICKS; progress = saveResult(progress, game.level.id, game.gen, store); }
   }
   tickView(game, events);

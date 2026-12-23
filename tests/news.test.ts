@@ -7,7 +7,7 @@ const latest = NEWS.length;
 
 test('someone who has played before sees the news once', () => {
   const store = memory('{"best":{"1":6},"layout":2}');
-  expect(newsFor(loadProgress(store))).toEqual([...NEWS].reverse());
+  expect(newsFor(loadProgress(store))).toEqual([...NEWS].reverse().slice(0, 3));
   saveNews(loadProgress(store), latest, store);
   expect(newsFor(loadProgress(store))).toEqual([]);
   saveResult(loadProgress(store), 2, 7, store);                // and later saves do not bring it back
@@ -15,7 +15,12 @@ test('someone who has played before sees the news once', () => {
 });
 
 test('someone part way through their first level has played before', () => {
-  expect(newsFor({ ...loadProgress(null), resume: { level: 1, spot: 1, gen: 1, tick: 9, kept: [] } })).toEqual([...NEWS].reverse());
+  expect(newsFor({ ...loadProgress(null), resume: { level: 1, spot: 1, gen: 1, tick: 9, kept: [] } })).toEqual([...NEWS].reverse().slice(0, 3));
+});
+
+test('a long time away still makes a short list', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'].map(title => ({ title, text: '' }));
+  expect(newsFor({ ...loadProgress(null), best: { 1: 6 } }, items).map(n => n.title)).toEqual(['e', 'd', 'c']);
 });
 
 test('nothing is new to a new player', () => { expect(newsFor(loadProgress(memory()))).toEqual([]); });

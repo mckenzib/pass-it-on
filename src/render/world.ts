@@ -1,5 +1,5 @@
 // Draws a level and everyone in it. Reads the game state and never changes it.
-import { solidsOf } from '../sim/game';
+import { medalFor, solidsOf, type Medal } from '../sim/game';
 import { BALL_RADIUS, WARNING_TICKS } from '../sim/cannons';
 import { CRACK_TICKS, holds, windNow, windSoon } from '../sim/ice';
 import { jetLength, jetNow, jetSoon, tideLevel } from '../sim/fire';
@@ -9,7 +9,7 @@ import { airLevel, highest, stormBox, stormSoon } from '../sim/sky';
 import { below } from '../sim/physics';
 import type { Body, Box, GameEvent, Level, State, Vec3, World } from '../sim/types';
 import { BALL, camera, chain, clamp, cone, FLOOR, glow, hex, mix, move, norm, puff, put, render, RING, roundBox, scale, tint, turnY, turnZ, type Look, type Mat, type Mesh, type V3 } from './engine';
-import { calm, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
+import { calm, crown, FAMILY, FIRE, fire, GOLD, INK, person, WHITE } from './people';
 
 /** Twelve colours, round and round. */
 export const colourOf = (gen: number): V3 => FAMILY[gen % FAMILY.length];
@@ -150,8 +150,8 @@ export function tickView(s: State, events: GameEvent[]): void {
     case 'lost': spray({ ...e, y: e.y + 1 }, 26, e.y < 0 ? (lava ? [FIRE, GOLD, CORE] : [WHITE, BLUE]) : [left, WHITE, GOLD], 4, 7, 0.13); break;
   }
   if (s.status === 'won' && ++wonTicks % 14 === 0 && wonTicks < 260) {
-    const b = s.level.beacon;
-    spray({ x: b.x + Math.random() * 10 - 5, y: b.y + 5, z: b.z + 1 }, 16, FAMILY, 5, 4, 0.15);
+    const b = s.level.beacon, medal = medalFor(s.level, s.gen);
+    spray({ x: b.x + Math.random() * 10 - 5, y: b.y + 5, z: b.z + 1 }, medal ? 30 : 16, medal ? [GOLD, CORE, WHITE] : FAMILY, 5, 4, medal ? 0.2 : 0.15);
   }
 }
 
@@ -434,7 +434,11 @@ export function scenery(s: State, clock: number, q: Vec3, wide = 0): void {
   const b = level.beacon;
   put(PEDESTAL, move(b.x, b.y + 0.35, b.z), WHITE, { top: BLUE });
   put(BOWL, move(b.x, b.y + 0.7, b.z), GOLD, { gloss: 1 });
-  if (wonTicks > 20) fire(clock, b.x, b.y + 2, b.z, Math.min(2.6, wonTicks * 0.06));
+  if (wonTicks > 20) {
+    const medal = medalFor(level, s.gen);
+    fire(clock, b.x, b.y + 2, b.z, Math.min(2.6, wonTicks * 0.06), !!medal);
+    if (medal === 'crown' && wonTicks > 50) crown(clock, b.x, b.y + 6 + Math.max(0, 80 - wonTicks) * 0.12, b.z, 1.5);
+  }
   else glow(b.x, b.y + 2, b.z, 1.6 + (calm ? 0 : Math.sin(clock * 3) * 0.3), GOLD, 0.35);
 }
 
@@ -512,15 +516,16 @@ export function drawTitle(s: State, clock: number): void {
 let walker: Vec3 | null = null;
 const GREY = hex('#a9b4c4'), DARK = hex('#8793a8');
 
-export interface Isle { open: boolean; done: boolean; world: World }
+export interface Isle { open: boolean; done: boolean; world: World; /** Null if finished over the target. Left out in the ending, where every flame is the same. */ medal?: Medal | null }
 /** The chain of islands, each with its beacon, and dots leading to the next. */
 export function isles(islands: Isle[], clock: number): void {
-  islands.forEach(({ open, done, world }, i) => {
+  islands.forEach(({ open, done, world, medal }, i) => {
     const at = islandAt(i), ground = GROUND[world];
     put(ISLE, chain(move(at.x, SEA - 0.4, at.z), scale(2.9, at.y - SEA + 0.4, 2.9)), open ? ground.side : DARK, { top: open ? ground.cap : ground.shut });
     if (open || world !== 'water') grow(world, clock, at.x + (i % 2 ? 1.6 : -1.6), at.y, at.z - 0.5, 0.75);
-    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done ? GOLD : open ? WHITE : GREY, { gloss: 1 });
-    if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, 0.8);
+    put(BOWL, chain(move(at.x, at.y, at.z - 1.1), scale(0.75)), done && medal !== null ? GOLD : open ? WHITE : GREY, { gloss: 1 });
+    if (done) fire(clock, at.x, at.y + 1.1, at.z - 1.1, medal ? 0.95 : medal === null ? 0.6 : 0.8, !!medal);
+    if (medal === 'crown') crown(clock, at.x, at.y + 2.75, at.z - 1.1, 0.8);
     if (i === 0) return;
     const from = islandAt(i - 1);
     for (let k = 0; k < 4; k++) { const u = 0.35 + k * 0.1; put(BALL, chain(move(mix(from.x, at.x, u), SEA + 0.1, mix(from.z, at.z, u)), scale(0.42, 0.16, 0.42)), open ? GOLD : GREY, { emit: open ? 0.5 : 0 }); }

@@ -4,7 +4,7 @@ import { drawMap } from '../render/world';
 import { allDone, isOpen, nextUp, type Progress } from '../progress';
 import { chosenBy, type Spot } from './choose';
 import { onTouch } from './pads';
-import { targetFor } from '../sim/game';
+import { medalFor, targetFor } from '../sim/game';
 import type { Level, World } from '../sim/types';
 
 const WORLDS: Record<World, string> = { water: 'Water world', ice: 'Ice world', sky: 'Sky world', lava: 'Lava world' };
@@ -53,7 +53,7 @@ export class LevelMap {
   refresh(): void { if (!this.root.hidden) this.fill(); }
 
   private fill(): void {
-    const { levels, progress, chosen } = this, level = levels[chosen], best = progress.best[level.id], from = progress.resume?.level === level.id ? progress.resume.spot : 0;
+    const { levels, progress, chosen } = this, level = levels[chosen], best = progress.best[level.id], medal = medalFor(level, best), from = progress.resume?.level === level.id ? progress.resume.spot : 0;
     this.labels = levels.map((l, i) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -66,7 +66,7 @@ export class LevelMap {
     const card = document.createElement('div');
     card.id = 'card';
     card.setAttribute('role', 'status');
-    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}</p><div class="pick"><button type="button" tabindex="-1" data-way="-1" aria-label="Level before"${chosen === 0 ? ' disabled' : ''}>‹</button><h2>${level.id}. ${level.name}</h2><button type="button" tabindex="-1" data-way="1" aria-label="Next level"${chosen === levels.length - 1 ? ' disabled' : ''}>›</button></div><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} stayed behind`} · Target: ${targetFor(level)}${from ? `<br>You got to checkpoint ${from} of ${level.spots.length - 1}` : ''}`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${from ? (onTouch() ? 'Carry on' : 'Press space to carry on') : onTouch() ? 'Play' : 'Press space to play'}</button>` : '<button type="button" tabindex="-1" class="go" disabled>Locked</button>'}${chosen === levels.length - 1 && allDone(progress, levels.map(l => l.id)) ? '<button type="button" tabindex="-1" class="again">Watch the ending</button>' : ''}`;
+    card.innerHTML = `<p class="world">${WORLDS[level.world ?? 'water']}${medal ? ` · ${medal === 'gold' ? 'Perfect family!' : 'Better than perfect!'}` : ''}</p><div class="pick"><button type="button" tabindex="-1" data-way="-1" aria-label="Level before"${chosen === 0 ? ' disabled' : ''}>‹</button><h2>${level.id}. ${level.name}</h2><button type="button" tabindex="-1" data-way="1" aria-label="Next level"${chosen === levels.length - 1 ? ' disabled' : ''}>›</button></div><p>${!this.canPlay ? 'Finish the one before first.' : `${best === undefined ? 'Not finished yet' : `Your best: ${best} stayed behind`} · Target: ${targetFor(level)}${from ? `<br>You got to checkpoint ${from} of ${level.spots.length - 1}` : ''}`}</p>${this.canPlay ? `<button type="button" tabindex="-1" class="go">${from ? (onTouch() ? 'Carry on' : 'Press space to carry on') : onTouch() ? 'Play' : 'Press space to play'}</button>` : '<button type="button" tabindex="-1" class="go" disabled>Locked</button>'}${chosen === levels.length - 1 && allDone(progress, levels.map(l => l.id)) ? '<button type="button" tabindex="-1" class="again">Watch the ending</button>' : ''}`;
     card.querySelectorAll<HTMLElement>('[data-way]').forEach(b => b.addEventListener('click', () => this.choose(chosen + Number(b.dataset.way))));
     card.querySelector('.again')?.addEventListener('click', this.onEnding);
     card.querySelector('.go')?.addEventListener('click', this.onPlay);
@@ -74,7 +74,7 @@ export class LevelMap {
   }
 
   draw(clock: number): void {
-    drawMap(this.levels.map(l => ({ open: isOpen(this.progress, l.id), done: this.progress.best[l.id] !== undefined, world: l.world ?? 'water' })), this.chosen, clock);
+    drawMap(this.levels.map(l => ({ open: isOpen(this.progress, l.id), done: this.progress.best[l.id] !== undefined, world: l.world ?? 'water', medal: medalFor(l, this.progress.best[l.id]) })), this.chosen, clock);
     const card = document.getElementById('card')?.getBoundingClientRect();
     this.labels.forEach((b, i) => {
       const at = islandAt(i), p = onPage(at.x, at.y - 1.5, at.z + 2.9), shown = i !== this.chosen && i >= this.chosen - 1 && i <= this.chosen + 2 && !(p && card && p.y + 22 > card.top && p.y - 22 < card.bottom && p.x + b.offsetWidth / 2 > card.left && p.x - b.offsetWidth / 2 < card.right);   // the card names the chosen one, and hides what is under it

@@ -40,7 +40,7 @@ Lava levels: 13 Hot Feet, 14 Crumble, 15 High Tide, 16 The Volcano. Made harder 
 
 **Family size:** every checkpoint brings a fresh family, so a level never has to be done in one go (changed on 2026-12-13 after Ben found starting over frustrating). Each family is the fewest bodies that stretch needs, plus two spare: three to six people.
 
-**Score:** how many stayed behind over the whole level; fewer is better. Each level shows your best and a target to beat. Time is shown but doesn't affect the score.
+**Score:** how many stayed behind over the whole level; fewer is better. Each level shows your best and a target to beat. Time is shown but doesn't affect the score. Meeting the target turns the beacon gold, on the map too. Beating it, which near-perfect timing allows on a few levels, adds a crown; the game says nothing about crowns until one is earned.
 
 **Losing:** when a family runs out, a new one sets out from the last checkpoint right away.
 
