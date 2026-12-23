@@ -97,8 +97,8 @@ Keep the test's look: glossy toy blocks, soft shadows, bright sea and sky. Each 
 
 Agreed with Ben on 2026-12-22, in this order. Each is designed, built and played before the next.
 
-1. **A sky world and harder fire, together:** built, for Ben to play before it goes live.
-2. **A daily island,** opened by beating the game.
+1. **A sky world and harder fire, together:** live since 2026-12-22.
+2. **A daily island,** opened by beating the game. Designed, for Ben to approve.
 3. **Challenge links:** race a friend's ghost family. Fewest left behind wins; time breaks ties. Designed already.
 
 ## Not included
